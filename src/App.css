@@ -76,6 +76,20 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Apple-inspired unified motion tokens (curves + 5-tier duration scale) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.37, 0, 0.63, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --duration-instant: 90ms;
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 300ms;
+  --duration-emphasis: 420ms;
 }
 
 :root {
@@ -360,8 +374,8 @@
 
 .chat-side-panel-layout {
   transition:
-    padding-inline-start 200ms ease,
-    padding-inline-end 200ms ease;
+    padding-inline-start var(--duration-normal) var(--ease-out),
+    padding-inline-end var(--duration-normal) var(--ease-out);
 }
 
 @media (min-width: 768px) {
@@ -393,12 +407,15 @@ body:has([data-dingze-coach]) [data-slot="ai-chat-drag-handle"] {
   display: none;
 }
 
-/* 定位到校验问题或批注所在的行：短暂高亮 */
+/* 定位到校验问题或批注所在的行（单次 1.6s 脉冲，直接作用于元素本身，兼容 input / textarea / tr / overflow-hidden） */
 @keyframes dz-locate-flash {
-  0%,
-  60% {
+  0% {
     outline-color: var(--gold, #c9a46a);
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--gold, #c9a46a) 35%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--gold, #c9a46a) 36%, transparent);
+  }
+  62% {
+    outline-color: var(--gold, #c9a46a);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--gold, #c9a46a) 26%, transparent);
   }
   100% {
     outline-color: transparent;
@@ -408,8 +425,35 @@ body:has([data-dingze-coach]) [data-slot="ai-chat-drag-handle"] {
 .dz-locate-flash {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  border-radius: 0.5rem;
-  animation: dz-locate-flash 1.8s ease-out;
+  animation: dz-locate-flash 1.6s var(--ease-out) both;
+}
+
+/* 通用入场过渡（页面切换、横幅、浮层提示、切换内容） */
+@keyframes dz-enter {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes dz-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.dz-animate-enter {
+  animation: dz-enter var(--duration-fast) var(--ease-out) both;
+}
+.dz-animate-pop {
+  animation: dz-pop-in var(--duration-fast) var(--ease-spring) both;
 }
 
 /* Edit-session markers on the canvas (design 10 §5–6): one composed shadow so several can show. */
@@ -419,6 +463,7 @@ body:has([data-dingze-coach]) [data-slot="ai-chat-drag-handle"] {
     var(--dz-mk-comment, 0 0 transparent);
   outline: var(--dz-mk-outline, 0 solid transparent);
   outline-offset: 1px;
+  transition: background-color var(--duration-fast) var(--ease-out), outline-color var(--duration-fast) var(--ease-out);
 }
 [data-dz-mark~="changed"] {
   --dz-mk-changed: inset 3px 0 0 var(--dz-changed);
@@ -539,28 +584,52 @@ body:has([data-dingze-coach]) [data-slot="ai-chat-drag-handle"] {
   cursor: default;
 }
 
-/* 测试反馈 3：挡住下一阶段的必做表，在项目路线里红色发光、闪烁。 */
-@keyframes dz-gate-blink {
+/* 测试反馈 3：挡住下一阶段的必做表，在项目路线里红色发光呼吸；用伪元素仅动画 opacity 避免每帧阴影重绘。 */
+@keyframes dz-gate-pulse {
   0%,
   100% {
-    box-shadow:
-      inset 0 0 0 1.5px var(--destructive),
-      0 0 10px 1px color-mix(in oklab, var(--destructive) 60%, transparent);
+    opacity: 0.92;
   }
   50% {
-    box-shadow:
-      inset 0 0 0 1.5px color-mix(in oklab, var(--destructive) 30%, transparent),
-      0 0 0 0 transparent;
+    opacity: 0.25;
   }
 }
 .dz-gate-todo {
-  animation: dz-gate-blink 1.2s ease-in-out infinite;
+  position: relative;
 }
+.dz-gate-todo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--destructive),
+    0 0 10px 1px color-mix(in oklab, var(--destructive) 55%, transparent);
+  animation: dz-gate-pulse 1.4s var(--ease-in-out) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dz-gate-todo {
-    animation: none;
-    box-shadow:
-      inset 0 0 0 1.5px var(--destructive),
-      0 0 8px 1px color-mix(in oklab, var(--destructive) 50%, transparent);
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .dz-gate-todo::after {
+    animation: none !important;
+    opacity: 0.85;
+  }
+  .dz-locate-flash {
+    animation: none !important;
+    outline: 2px solid var(--gold, #c9a46a);
+    outline-offset: 2px;
+  }
+  .dz-animate-enter,
+  .dz-animate-pop,
+  [data-slot="skeleton"] {
+    animation: none !important;
   }
 }

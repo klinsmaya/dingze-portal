@@ -19,7 +19,7 @@ export function LoadingState({
       )}
     >
       <Loader2 className="size-7 animate-spin text-primary" />
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">加载中</span>
     </div>
   );
 }

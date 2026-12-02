@@ -1,5 +1,5 @@
 import { type ReactNode, createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-
+import { useRetainedValue } from "@/lib/dingze/motion";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,8 +44,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((kind: Pending["kind"], opts: PromptOptions) => {
     return new Promise<boolean | string | null>((resolve) => {
-      // 上一个还没答的问题按取消处理，不让两个问题叠在一起。
-      pendingRef.current?.settle(kind === "prompt" ? null : false);
+      // 上一个还没答的问题按它自己的类型结算取消，不让两个问题叠在一起。
+      const prev = pendingRef.current;
+      if (prev) prev.settle(prev.kind === "prompt" ? null : false);
       const next: Pending = {
         kind,
         opts,
@@ -70,26 +71,40 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     [open],
   );
 
+  // 关闭动画期间保留文案，防止弹层收起前内容闪烁变空。
+  const shown = useRetainedValue(pending);
   const cancelValue = pending?.kind === "prompt" ? null : false;
+  const submit = () => pendingRef.current?.settle(pending?.kind === "prompt" ? text : true);
+
   return (
     <ConfirmContext.Provider value={api}>
       {children}
       <AlertDialog open={!!pending} onOpenChange={(o) => (o ? null : pendingRef.current?.settle(cancelValue))}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{pending?.opts.title}</AlertDialogTitle>
-            {pending?.opts.description ? <AlertDialogDescription>{pending.opts.description}</AlertDialogDescription> : null}
+            <AlertDialogTitle>{shown?.opts.title}</AlertDialogTitle>
+            {shown?.opts.description ? <AlertDialogDescription>{shown.opts.description}</AlertDialogDescription> : null}
           </AlertDialogHeader>
-          {pending?.kind === "prompt" ? (
-            <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={pending.opts.placeholder} className="min-h-20" aria-label={pending.opts.title} />
+          {shown?.kind === "prompt" ? (
+            <Textarea
+              autoFocus
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={shown.opts.placeholder}
+              className="min-h-20"
+              aria-label={shown.opts.title}
+            />
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => pendingRef.current?.settle(cancelValue)}>{pending?.opts.cancelLabel ?? "取消"}</AlertDialogCancel>
-            <AlertDialogAction
-              variant={pending?.opts.destructive ? "destructive" : "default"}
-              onClick={() => pendingRef.current?.settle(pending?.kind === "prompt" ? text : true)}
-            >
-              {pending?.opts.confirmLabel ?? "确定"}
+            <AlertDialogCancel onClick={() => pendingRef.current?.settle(cancelValue)}>{shown?.opts.cancelLabel ?? "取消"}</AlertDialogCancel>
+            <AlertDialogAction variant={shown?.opts.destructive ? "destructive" : "default"} onClick={submit}>
+              {shown?.opts.confirmLabel ?? "确定"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

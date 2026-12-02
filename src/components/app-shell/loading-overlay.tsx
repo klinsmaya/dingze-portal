@@ -13,22 +13,20 @@ export const LoadingOverlay = React.forwardRef<
   HTMLDivElement,
   LoadingOverlayProps
 >(({ className, loading = false, children, ...props }, ref) => {
-  if (!loading) return children;
-
   return (
     <div className="relative" ref={ref} {...props}>
       {children}
       <div
+        aria-hidden={!loading || undefined}
         className={cn(
-          "absolute inset-0 z-50 flex items-center justify-center",
-          "bg-background/60",
+          "absolute inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-[1px] transition-opacity duration-(--duration-fast) ease-(--ease-out)",
+          loading ? "opacity-100" : "pointer-events-none opacity-0",
           className
         )}
       >
-        <LoadingState />
+        {loading ? <LoadingState /> : null}
       </div>
     </div>
   );
 });
-
 LoadingOverlay.displayName = "LoadingOverlay";

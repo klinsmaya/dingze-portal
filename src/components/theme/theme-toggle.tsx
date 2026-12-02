@@ -31,33 +31,18 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     >
       <Sun
         className={cn(
-          "h-[1.2rem]",
-          "w-[1.2rem]",
-          "rotate-0",
-          "scale-100",
-          "transition-all",
-          "duration-200",
-          {
-            "-rotate-90 scale-0": isDark,
-          }
+          "h-[1.2rem] w-[1.2rem] transition-[rotate,scale,opacity] duration-(--duration-normal) ease-(--ease-out)",
+          isDark ? "-rotate-90 scale-0 opacity-0" : "rotate-0 scale-100 opacity-100"
         )}
       />
       <Moon
         className={cn(
-          "absolute",
-          "h-[1.2rem]",
-          "w-[1.2rem]",
-          "rotate-90",
-          "scale-0",
-          "transition-all",
-          "duration-200",
-          {
-            "rotate-0 scale-100": isDark,
-          }
+          "absolute h-[1.2rem] w-[1.2rem] transition-[rotate,scale,opacity] duration-(--duration-normal) ease-(--ease-out)",
+          isDark ? "rotate-0 scale-100 opacity-100" : "rotate-90 scale-0 opacity-0"
         )}
       />
       <span className="sr-only">
-        Switch to {isDark ? "light" : "dark"} mode
+        切换到{isDark ? "白天" : "黑夜"}模式
       </span>
     </Button>
   );

@@ -47,76 +47,23 @@ const pluginSettingsResource = {
 export const Header = () => {
   const { isMobile } = useSidebar();
 
-  return <>{isMobile ? <MobileHeader /> : <DesktopHeader />}</>;
-};
-
-function DesktopHeader() {
   return (
     <header
       className={cn(
-        "sticky",
-        "top-0",
-        "flex",
-        "h-16",
-        "shrink-0",
-        "items-center",
-        "gap-4",
-        "border-b",
-        "border-border/70",
-        "bg-background/80",
-        "px-4",
-        "justify-between",
-        "backdrop-blur-xl",
-        "z-40"
+        "sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-border/70 backdrop-blur-xl transition-colors duration-(--duration-fast)",
+        isMobile ? "gap-2 bg-background/85 px-3" : "gap-4 bg-background/80 px-4"
       )}
     >
       <SidebarTrigger className="size-9 rounded-xl text-muted-foreground hover:text-foreground" />
-      <div className="flex items-center gap-2">
-        <SettingsLink />
-        <NotificationBell />
+      {isMobile ? <Brand logoClassName="h-6" /> : null}
+      <div className={cn("flex shrink-0 items-center", isMobile ? "gap-1" : "gap-2")}>
+        <SettingsLink className={isMobile ? "size-9" : undefined} />
+        <NotificationBell className={isMobile ? "size-9" : undefined} />
         <UserDropdown />
       </div>
     </header>
   );
-}
-
-function MobileHeader() {
-  const { isMobile } = useSidebar();
-
-  return (
-    <header
-      className={cn(
-        "sticky",
-        "top-0",
-        "flex",
-        "h-16",
-        "shrink-0",
-        "items-center",
-        "gap-2",
-        "border-b",
-        "border-border/70",
-        "bg-background/85",
-        "px-3",
-        "justify-between",
-        "backdrop-blur-xl",
-        "z-40"
-      )}
-    >
-      <SidebarTrigger
-        className={cn(
-          "size-9 rounded-xl text-muted-foreground",
-          !isMobile && "hidden"
-        )}
-      />
-      <Brand logoClassName="h-6" />
-      <div className="flex shrink-0 items-center gap-1">
-        <SettingsLink className="size-9" />
-        <NotificationBell className="size-9" />
-        <UserDropdown />
-      </div>
-    </header>
-  );
-}
+};
 
 function SettingsLink({ className }: { className?: string }) {
   const translate = useTranslate();
@@ -168,7 +115,7 @@ export const UserDropdown = () => {
     <>
     <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
     <DropdownMenu>
-      <DropdownMenuTrigger>
+      <DropdownMenuTrigger aria-label="账号与显示设置" className="rounded-full outline-none transition-transform duration-(--duration-fast) ease-(--ease-snappy) focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95">
         <UserAvatar />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 p-2">
@@ -195,6 +142,7 @@ export const UserDropdown = () => {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          disabled={isLoggingOut}
           className="mt-1 min-h-9 cursor-pointer gap-2 px-2 text-muted-foreground focus:text-foreground"
           onClick={() => {
             logout();
@@ -214,5 +162,3 @@ export const UserDropdown = () => {
 };
 
 Header.displayName = "Header";
-MobileHeader.displayName = "MobileHeader";
-DesktopHeader.displayName = "DesktopHeader";

@@ -67,12 +67,7 @@ export function SidebarNavigation({
       <SidebarHeader />
       <ShadcnSidebarContent
         className={cn(
-          "transition-discrete",
-          "duration-200",
-          "flex",
-          "flex-col",
-          "gap-1.5",
-          "py-3",
+          "flex flex-col gap-1.5 py-3 transition-[padding] duration-(--duration-slow) ease-(--ease-out)",
           {
             "px-3": open,
             "px-1": !open,
@@ -127,8 +122,7 @@ function SidebarItemGroup({ item, selectedKey }: MenuItemProps) {
           "text-xs",
           "font-semibold",
           "text-muted-foreground",
-          "transition-all",
-          "duration-200",
+          "transition-[height,opacity] duration-(--duration-normal) ease-(--ease-out) overflow-hidden",
           {
             "h-8": open,
             "h-0": !open,
@@ -163,13 +157,7 @@ function SidebarItemCollapsible({ item, selectedKey }: MenuItemProps) {
   const chevronIcon = (
     <ChevronRight
       className={cn(
-        "h-4",
-        "w-4",
-        "shrink-0",
-        "text-muted-foreground",
-        "transition-transform",
-        "duration-200",
-        "group-data-[state=open]:rotate-90"
+        "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-open:rotate-90"
       )}
     />
   );
@@ -276,7 +264,7 @@ function SidebarHeader() {
       <Brand
         showText={open}
         logoClassName={cn(
-          "transition-transform duration-200",
+          "transition-[width,height] duration-(--duration-normal) ease-(--ease-out)",
           !open && "size-9"
         )}
       />
@@ -339,8 +327,8 @@ function SidebarButton({
   ...props
 }: SidebarButtonProps) {
   const Link = useLink();
+  const { open } = useShadcnSidebar();
   const displayName = useMenuItemLabel(item);
-
   const buttonContent = (
     <>
       <ItemIcon icon={item.meta?.icon ?? item.icon} isSelected={isSelected} />
@@ -372,8 +360,10 @@ function SidebarButton({
       }
       variant="ghost"
       size="default"
+      title={!open ? displayName : undefined}
+      aria-label={!open ? displayName : undefined}
       className={cn(
-        "flex h-10 w-full items-center justify-start gap-3 rounded-lg px-3 text-sm transition-colors",
+        "flex h-10 w-full items-center justify-start gap-3 rounded-lg px-3 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy)",
         {
           "bg-primary/10 text-primary hover:!bg-primary/15": isSelected,
           "hover:bg-sidebar-accent/80": !isSelected,
