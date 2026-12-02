@@ -12,7 +12,7 @@ import {
   toggleRaciLetter,
   verifyRaci,
 } from "@dingze/shared";
-
+import { useConfirm } from "@/components/dingze/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProjectOrgUnit } from "@/lib/dingze/api";
@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { useProjectContext } from "@/pages/projects/project-context";
 
 import { AddButton, EditorToolbar, ImportButton, RowActions, SourceNote, TextCell } from "./kit";
-
 type Props = {
   value: RaciTable;
   onChange: (next: RaciTable) => void;
@@ -50,6 +49,7 @@ const LETTER_TONE: Record<RaciLetter, string> = {
 export function RaciEditor({ value, onChange, readOnly, issues, upstream, orgUnits }: Props) {
   // 示例页（/sample）没有项目上下文：链接到项目页面的地方不显示链接。
   const project = useProjectContext()?.project;
+  const { confirm } = useConfirm();
   const invalid = errorAnchors(issues);
   const [newColumn, setNewColumn] = useState("");
   const columns = value.columns ?? [];
@@ -60,7 +60,17 @@ export function RaciEditor({ value, onChange, readOnly, issues, upstream, orgUni
     .filter((o) => o.kind !== "company" && !columns.some((c) => c.id === `org-${o.id}`))
     .map((o) => ({ id: `org-${o.id}`, name: o.name }));
 
-  const removeColumn = (id: string) =>
+  const removeColumn = async (id: string, name: string) => {
+    const assigned = rows.filter((r) => (r.cells?.[id]?.length ?? 0) > 0).length;
+    if (assigned > 0) {
+      const ok = await confirm({
+        title: `删除责任列「${name}」？`,
+        description: `这一列已有 ${assigned} 行分配了责任分工，删除后会一并清除（可在撤销中恢复）。`,
+        confirmLabel: "删除列",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     onChange({
       columns: removeById(columns, id),
       rows: rows.map((r) => {
@@ -69,7 +79,7 @@ export function RaciEditor({ value, onChange, readOnly, issues, upstream, orgUni
         return { ...r, cells };
       }),
     });
-
+  };
   const depts = orgUnits.filter((o) => o.kind === "department");
   const headless = depts.filter((d) => !d.headId && !d.headName).map((d) => d.name);
   return (
@@ -122,7 +132,13 @@ export function RaciEditor({ value, onChange, readOnly, issues, upstream, orgUni
                     <div className="flex items-center justify-center gap-1">
                       {c.name}
                       {!readOnly ? (
-                        <button type="button" aria-label={`删除列 ${c.name}`} onClick={() => removeColumn(c.id)} className="text-muted-foreground hover:text-destructive">
+                        <button
+                          type="button"
+                          aria-label={`删除列 ${c.name}`}
+                          title={`删除列 ${c.name}`}
+                          onClick={() => void removeColumn(c.id, c.name)}
+                          className="rounded p-0.5 text-muted-foreground transition-colors duration-(--duration-fast) hover:bg-destructive/10 hover:text-destructive"
+                        >
                           <X className="size-3" />
                         </button>
                       ) : null}
@@ -172,7 +188,7 @@ export function RaciEditor({ value, onChange, readOnly, issues, upstream, orgUni
                                   title={`${l.key} ${l.title}`}
                                   onClick={() => onChange(toggleRaciLetter(value, row.id, c.id, l.key))}
                                   className={cn(
-                                    "size-7 rounded-md border text-xs font-bold transition-colors disabled:cursor-default",
+                                    "size-7 rounded-md border text-xs font-bold transition-[color,background-color,border-color,scale] duration-(--duration-fast) ease-(--ease-snappy) active:scale-[0.92] disabled:cursor-default disabled:active:scale-100",
                                     on ? LETTER_TONE[l.key] : "border-dashed text-muted-foreground/60 hover:border-solid hover:text-foreground"
                                   )}
                                 >

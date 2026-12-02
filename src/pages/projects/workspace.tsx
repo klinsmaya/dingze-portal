@@ -35,6 +35,7 @@ import {
   defineAIFrontendTool,
 } from "@/extensions/nocobase-ai/providers";
 
+import { ErrorAlert } from "@/components/dingze/motion";
 import { RegionErrorBoundary } from "@/components/dingze/region-error-boundary";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,8 @@ import { nextArtifact } from "@/lib/dingze/next-step";
 import { hasSample, samplePath } from "@/lib/dingze/sample";
 import { useArtifactHistory, usePlanBookSources, useRecordExport } from "@/lib/dingze/records-queries";
 import { formatTime } from "@/lib/dingze/records";
-import { locateAnchor } from "@/lib/dingze/locate";
+import { locateAnchor, locateIssue } from "@/lib/dingze/locate";
+import { scrollIntoViewSmooth } from "@/lib/dingze/motion";
 import { buildRoute, topbarItems } from "@/lib/dingze/route";
 import { cn } from "@/lib/utils";
 
@@ -331,12 +333,16 @@ function Workspace({ code }: { code: string }) {
     (status === "in_review" && !consultantInReview);
 
   const addComment = useAddComment(project, code);
+  // 保存失败时记下失败对应的草稿快照，暂停 2.5s 自动保存循环，直到用户改写内容或点击重试。
+  const [autosaveFailedDraft, setAutosaveFailedDraft] = useState<unknown>(null);
+  const autosaveFailed = autosaveFailedDraft !== null && Object.is(autosaveFailedDraft, draft);
   // 保存方式（产品走查拍板 1）：自动保存，停笔 2.5 秒后写一版；Ctrl / ⌘ + S 立刻保存。
   // 自动保存不弹提示，只改标题旁的状态字；手动保存才弹。
   // Resolves with the saved revision, or `null` when the save failed (the error is shown here).
   const onSave = async (manual = true): Promise<{ rev: number } | null> => {
     const log = edit.log;
     savingLog.current = log;
+    setAutosaveFailedDraft(null);
     try {
       const result = await save.mutateAsync({
         payload: draft,
@@ -354,6 +360,7 @@ function Workspace({ code }: { code: string }) {
       if (byComment.size) setActiveComment(null);
       return result;
     } catch (error) {
+      setAutosaveFailedDraft(draft);
       toast.error(errorMessage(error));
       return null;
     }
@@ -361,7 +368,6 @@ function Workspace({ code }: { code: string }) {
   const canSave = !readOnly && EDITABLE_CODES.has(code);
   const saveShortcut = useRef(onSave);
   saveShortcut.current = onSave;
-
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const lastAnchor = useRef<string | null>(null);
   const materialsQuery = useMaterials(project);
@@ -433,13 +439,12 @@ function Workspace({ code }: { code: string }) {
   // 自动保存：有未保存的改动、没有在保存、没有在看旧版本、本地基于的就是服务端最新版。
   // 预览修改建议不挡自动保存（测试反馈 10）：预览只是显示，存的始终是草稿本身；否则数字咨询师写入后，
   // 只要还有一张修改卡在预览（或对话没走完），这次写入就一直存不下去。
-  const autosaveOk = canSave && dirty && !save.isPending && !viewRev && serverRev === baseRev;
+  const autosaveOk = canSave && dirty && !save.isPending && !viewRev && serverRev === baseRev && !autosaveFailed;
   useEffect(() => {
     if (!autosaveOk) return;
     const timer = window.setTimeout(() => saveShortcut.current(false), AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
   }, [autosaveOk, draft]);
-  // 确认修改卡之后不等自动保存，立刻存一版再把结果交回数字咨询师：它读表读的是服务端已保存的版本，
   // 只写在页面草稿里的修改它读不到，会以为没写进去而把同一张卡再出一遍。
   const flushSave = useFlushSave({
     dirty,
@@ -940,7 +945,7 @@ function Workspace({ code }: { code: string }) {
     <AIPageContextScope context={page.context}>
       <PanelToggle slot={topbar?.actions ?? null} open={panelOpen} onToggle={() => setPanelPref(!panelOpen)} count={openThreads.length} />
       <div className="flex min-h-0 flex-1">
-        <aside className={cn("shrink-0 border-r bg-card", railCollapsed ? "w-14" : "w-[248px]")}>
+        <aside className={cn("shrink-0 overflow-hidden border-r bg-card transition-[width] duration-(--duration-slow) ease-(--ease-out)", railCollapsed ? "w-14" : "w-[248px]")}>
           <RouteRail
             projectId={project.id}
             route={route}
@@ -967,6 +972,8 @@ function Workspace({ code }: { code: string }) {
               rev={artifact?.currentRev ?? 0}
               unsaved={unsaved}
               saving={save.isPending}
+              saveFailed={autosaveFailed}
+              onRetrySave={() => void saveShortcut.current(true)}
             />
             <div className="py-1.5">
               <TitleRow
@@ -992,12 +999,35 @@ function Workspace({ code }: { code: string }) {
                   },
                   onHistory: () => setHistoryOpen(true),
                   onExport: () => setExportOpen(true),
+                  canExport: (artifact?.currentRev ?? 0) > 0,
                   sample: hasSample(code) ? samplePath(code) : null,
                   onShortcuts: () => setShortcutsOpen(true),
                 }}
                 actions={
                   detail.data && !employee ? (
-                    <ArtifactActions project={project} code={code} title={def.name} detail={detail.data} actor={actor} dirty={dirty} blocking={blocking} warnings={issues.filter((i) => i.level !== "error").map((i) => i.message)} openComments={openThreads.length} />
+                    <ArtifactActions
+                      project={project}
+                      code={code}
+                      title={def.name}
+                      detail={detail.data}
+                      actor={actor}
+                      dirty={dirty}
+                      saving={save.isPending}
+                      onEnsureSaved={async () => (await flushSave()).saved}
+                      blocking={blocking}
+                      onLocateBlocking={() => {
+                        const first = issues.find((i) => i.level === "error");
+                        if (first?.anchor) {
+                          void locateIssue(first).then((found) => {
+                            if (!found) scrollIntoViewSmooth(document.querySelector("[data-dingze-validation]"), { block: "center" });
+                          });
+                        } else {
+                          scrollIntoViewSmooth(document.querySelector("[data-dingze-validation]"), { block: "center" });
+                        }
+                      }}
+                      warnings={issues.filter((i) => i.level !== "error").map((i) => i.message)}
+                      openComments={openThreads.length}
+                    />
                   ) : null
                 }
               />
@@ -1008,7 +1038,6 @@ function Workspace({ code }: { code: string }) {
               </div>
             ) : null}
           </div>
-
           <main
             ref={page.ref}
             data-dingze-main
@@ -1058,7 +1087,7 @@ function Workspace({ code }: { code: string }) {
               onOpen={(id) => {
                 setPanelPref(true);
                 setAsideTab("comments");
-                window.setTimeout(() => document.getElementById(`comment-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+                window.setTimeout(() => scrollIntoViewSmooth(document.getElementById(`comment-${id}`), { block: "nearest" }), 50);
               }}
             />
             {commentDraft ? (
@@ -1097,7 +1126,7 @@ function Workspace({ code }: { code: string }) {
             ) : null}
             {previewDraft ? (
               <>
-                <div className="sticky top-0 z-30 -mb-2 flex items-center gap-2 self-center rounded-full border px-3 py-1 text-xs shadow-md" style={{ background: "var(--dz-ai-soft)", borderColor: "var(--dz-ai)" }} role="status">
+                <div className="dz-animate-enter sticky top-0 z-30 -mb-2 flex items-center gap-2 self-center rounded-full border px-3 py-1 text-xs shadow-md" style={{ background: "var(--dz-ai-soft)", borderColor: "var(--dz-ai)" }} role="status">
                   <Sparkles className="size-3.5" style={{ color: "var(--dz-ai)" }} />
                   正在预览数字咨询师的修改建议：琥珀色虚线和序号对应修改卡，确认后才写入
                   <Button size="xs" variant="ghost" onClick={() => setPreviewDraft(null)}>
@@ -1123,12 +1152,12 @@ function Workspace({ code }: { code: string }) {
               onOpen={(id) => {
                 setPanelPref(true);
                 setAsideTab("comments");
-                window.setTimeout(() => document.getElementById(`comment-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+                window.setTimeout(() => scrollIntoViewSmooth(document.getElementById(`comment-${id}`), { block: "nearest" }), 50);
               }}
             />
 
             {gateHere && gateStage ? (
-              <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
+              <div role="status" className="dz-animate-enter flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
                 <Lock className="size-4 shrink-0 text-destructive" />
                 <span className="min-w-0 flex-1">
                   「{STAGES.find((x) => x.key === gateStage)!.flow}」还没开启：{STAGES.find((x) => x.key === gateHere.stage)!.flow}还有{" "}
@@ -1148,10 +1177,12 @@ function Workspace({ code }: { code: string }) {
             {detail.isLoading ? (
               <Skeleton className="h-96 rounded-xl" />
             ) : detail.error ? (
-              <Alert variant="destructive">
-                <AlertTitle>成果加载失败</AlertTitle>
-                <AlertDescription>{errorMessage(detail.error)}</AlertDescription>
-              </Alert>
+              <ErrorAlert
+                title="成果加载失败"
+                description={errorMessage(detail.error)}
+                retrying={detail.isFetching}
+                onRetry={() => void detail.refetch()}
+              />
             ) : !unlocked && stageGate ? (
               <Alert>
                 <Lock />
@@ -1193,7 +1224,7 @@ function Workspace({ code }: { code: string }) {
             ) : (
               <>
                 {viewRev ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[color:var(--dz-changed)] bg-card px-4 py-2 text-sm">
+                  <div className="dz-animate-enter flex flex-wrap items-center gap-2 rounded-xl border border-[color:var(--dz-changed)] bg-card px-4 py-2 text-sm">
                     <History className="size-4" style={{ color: "var(--dz-changed)" }} />
                     <span className="font-semibold">正在查看 v{viewRev}</span>
                     {viewRound ? <span className="rounded bg-status-locked px-1.5 text-xs text-status-locked-foreground">{viewRound}</span> : null}
@@ -1291,7 +1322,7 @@ function Workspace({ code }: { code: string }) {
               </>
             )}
             {activeComment ? (
-              <div className="sticky bottom-2 z-20 flex flex-wrap items-center gap-2 self-start rounded-full border px-3 py-1 text-xs shadow-sm" style={{ borderColor: "var(--dz-comment)", background: "color-mix(in oklab, var(--dz-comment) 10%, var(--background))" }}>
+              <div className="dz-animate-enter sticky bottom-2 z-20 flex flex-wrap items-center gap-2 self-start rounded-full border px-3 py-1 text-xs shadow-sm" style={{ borderColor: "var(--dz-comment)", background: "color-mix(in oklab, var(--dz-comment) 10%, var(--background))" }}>
                 正在按批注 {circled(numberOf(activeComment) ?? 0)} 修改：改动会关联到这条批注，保存后自动回复
                 <Button size="xs" variant="ghost" onClick={() => setActiveComment(null)}>
                   结束
@@ -1310,11 +1341,11 @@ function Workspace({ code }: { code: string }) {
               revisionLabel={revision.baseRev ? `v${revision.baseRev}` : undefined}
               selected={chrome?.tools?.selectedLabel ?? (focusAnchor ? nameOf(focusAnchor) : null)}
               hints={hints}
-              onIssues={() => document.querySelector("[data-dingze-validation]")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              onIssues={() => scrollIntoViewSmooth(document.querySelector("[data-dingze-validation]"), { block: "center" })}
             />
           ) : null}
           <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-          <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)}>
+          <ExportDialog open={exportOpen} hasSaved={(artifact?.currentRev ?? 0) > 0} onClose={() => setExportOpen(false)}>
             <ExportButton
               code={code}
               name={def.name}
@@ -1382,15 +1413,35 @@ function Workspace({ code }: { code: string }) {
           />
         </div>
 
+        {narrowPanel ? (
+          <div
+            aria-hidden
+            onClick={() => setPanelPref(false)}
+            className={cn(
+              "fixed inset-0 top-14 z-30 bg-black/20 backdrop-blur-[1px] transition-opacity duration-(--duration-normal) ease-(--ease-out) dark:bg-black/45",
+              panelOpen ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
+          />
+        ) : null}
         <aside
           aria-label="对话、批注、修改与书中方法"
+          aria-hidden={!panelOpen || undefined}
+          inert={!panelOpen || undefined}
           data-dingze-coach
           className={cn(
-            "flex min-h-0 w-[380px] shrink-0 flex-col border-l bg-card",
-            narrowPanel && "fixed top-14 right-0 bottom-0 z-40 max-w-[92vw] shadow-2xl",
-            !panelOpen && "hidden",
+            "flex min-h-0 shrink-0 flex-col border-l bg-card",
+            narrowPanel
+              ? cn(
+                  "fixed top-14 right-0 bottom-0 z-40 w-[380px] max-w-[92vw] shadow-2xl transition-[translate] duration-(--duration-slow) ease-(--ease-sheet)",
+                  panelOpen ? "translate-x-0" : "pointer-events-none translate-x-full",
+                )
+              : cn(
+                  "overflow-hidden transition-[width,opacity] duration-(--duration-slow) ease-(--ease-out)",
+                  panelOpen ? "w-[380px] opacity-100" : "pointer-events-none w-0 border-l-0 opacity-0",
+                ),
           )}
         >
+          <div className="flex min-h-0 w-[380px] max-w-[92vw] flex-1 flex-col">
           <div role="tablist" aria-label="右栏" className="flex shrink-0 items-end gap-1 border-b px-3 pt-2">
             {tabs.map(([key, label, count]) => (
               <button
@@ -1401,13 +1452,13 @@ function Workspace({ code }: { code: string }) {
                 title={TAB_DUTY[key]}
                 onClick={() => setAsideTab(key)}
                 className={cn(
-                  "flex items-center gap-1 border-b-2 px-2.5 pb-2 text-sm",
+                  "flex items-center gap-1 border-b-2 px-2.5 pb-2 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy)",
                   asideTab === key ? "border-brand font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}
                 {count ? (
-                  <span className="rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: key === "comments" ? "var(--dz-comment)" : "var(--dz-changed)" }}>
+                  <span className="rounded-full px-1.5 text-[11px] font-bold text-white tabular-nums" style={{ background: key === "comments" ? "var(--dz-comment)" : "var(--dz-changed)" }}>
                     {count}
                   </span>
                 ) : null}
@@ -1428,7 +1479,15 @@ function Workspace({ code }: { code: string }) {
               highlightId={justAdded ?? highlightComment}
               numberOf={numberOf}
               draft={commentDraft}
-              onOpenDraft={() => setCommentDraft((d) => (d ? { ...d } : d))}
+              onOpenDraft={() => {
+                setCommentDraft((d) => (d ? { ...d } : d));
+                window.requestAnimationFrame(() => {
+                  const composer = document.querySelector<HTMLElement>("[data-dz-comment-composer]");
+                  if (!composer) return;
+                  scrollIntoViewSmooth(composer, { block: "center" });
+                  composer.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+                });
+              }}
               onNew={() => openComposer.current([])}
             />
           </div>
@@ -1445,6 +1504,7 @@ function Workspace({ code }: { code: string }) {
               </div>
             ) : null}
           </div>
+          </div>
         </aside>
       </div>
     </AIPageContextScope>
@@ -1457,7 +1517,7 @@ function Workspace({ code }: { code: string }) {
 /** 空表提示：一张新表最省力的开头是让数字咨询师按资料起草，再改；也可以先看示例。 */
 function DraftHint({ code, onDraft, onDismiss }: { code: string; onDraft: () => void; onDismiss: () => void }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
+    <div className="dz-animate-enter mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
       <Sparkles className="size-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1">
         <span className="font-semibold">这张表还是空的。</span> 不用一格一格填：让数字咨询师按你上传的资料先起草一版，你再改。它只给修改卡，确认后才写进表里。

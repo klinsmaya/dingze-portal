@@ -1,4 +1,4 @@
-import { CheckCircle2, Ticket } from "lucide-react";
+import { CheckCircle2, Loader2, Ticket } from "lucide-react";
 import { useLogin } from "@refinedev/core";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -28,12 +28,14 @@ export function InviteRegister() {
   const [checking, setChecking] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [form, setForm] = useState({ nickname: "", username: "", password: "", confirm: "", phone: "", email: "", remark: "" });
+  const [touched, setTouched] = useState<Partial<Record<keyof typeof form, boolean>>>({});
+  const [triedSubmit, setTriedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ enterprise: string; username: string } | null>(null);
-  const { mutate: login } = useLogin<{ account: string; password: string; redirectTo: string }>();
+  const [done, setDone] = useState<{ enterprise: string; username: string; approved?: boolean } | null>(null);
+  const loginMutation = useLogin<{ account: string; password: string; redirectTo: string }>();
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
+  const markTouched = (key: keyof typeof form) => () => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
   const check = async (value = code) => {
     if (!value.trim()) return;
     setChecking(true);
@@ -54,11 +56,15 @@ export function InviteRegister() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pwProblem = form.password ? passwordProblem(form.password) : null;
-  const mismatch = form.confirm && form.confirm !== form.password ? "两次输入的密码不一样" : null;
+  const rawPwProblem = form.password ? passwordProblem(form.password) : null;
+  const rawMismatch = form.confirm && form.confirm !== form.password ? "两次输入的密码不一样" : null;
+  const pwProblem = (touched.password || triedSubmit) ? rawPwProblem : null;
+  const mismatch = (touched.confirm || triedSubmit) ? rawMismatch : null;
+  const busy = submitting || loginMutation.isPending;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (pwProblem || mismatch) return;
+    setTriedSubmit(true);
+    if (rawPwProblem || rawMismatch) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -73,28 +79,48 @@ export function InviteRegister() {
       });
       if (r.status === "approved") {
         // 免审核的码：账号已开好，直接登录进项目。
-        login(
+        loginMutation.mutate(
           { account: form.username.trim(), password: form.password, redirectTo: r.projectId ? `/projects/${r.projectId}/overview` : "/projects" },
-          { onError: () => setError("账号已开好，但自动登录没成功。请用登录名和刚设的密码登录。") },
+          {
+            onSuccess: (res) => {
+              if (!res?.success) {
+                setSubmitting(false);
+                setDone({ enterprise: r.enterprise, username: form.username.trim(), approved: true });
+              }
+            },
+            onError: () => {
+              setSubmitting(false);
+              setDone({ enterprise: r.enterprise, username: form.username.trim(), approved: true });
+            },
+          },
         );
         return;
       }
       setDone({ enterprise: r.enterprise, username: form.username.trim() });
+      setSubmitting(false);
     } catch (e) {
       setError(errorMessage(e));
-    } finally {
       setSubmitting(false);
     }
   };
 
   if (done) {
     return (
-      <AuthLayout title="申请已提交" footer={toLogin}>
-        <Alert>
+      <AuthLayout title={done.approved ? "账号已开通" : "申请已提交"} footer={toLogin}>
+        <Alert className="dz-animate-enter">
           <CheckCircle2 />
-          <AlertTitle>已提交给 {done.enterprise} 审核</AlertTitle>
-          <AlertDescription>
-            审核由本企业管理员或平台运营完成。通过后用登录名 <b>{done.username}</b> 和你刚设的密码登录；审核结果出来之前登录会提示“还在审核中”。
+          <AlertTitle>{done.approved ? `已加入 ${done.enterprise}` : `已提交给 ${done.enterprise} 审核`}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <span>
+              {done.approved
+                ? <>自动登录没有成功。请用登录名 <b className="font-mono text-foreground">{done.username}</b> 和刚设的密码登录。</>
+                : <>审核由本企业管理员或平台运营完成。通过后用登录名 <b>{done.username}</b> 和你刚设的密码登录；审核结果出来之前登录会提示“还在审核中”。</>}
+            </span>
+            {done.approved ? (
+              <Button className="w-full" nativeButton={false} render={<Link to="/login" />}>
+                前往登录
+              </Button>
+            ) : null}
           </AlertDescription>
         </Alert>
       </AuthLayout>
@@ -148,7 +174,7 @@ export function InviteRegister() {
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="reg-nickname">姓名</FieldLabel>
-                  <Input id="reg-nickname" value={form.nickname} onChange={set("nickname")} maxLength={50} required />
+                  <Input id="reg-nickname" autoFocus value={form.nickname} onChange={set("nickname")} maxLength={50} required />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="reg-username">登录名</FieldLabel>
@@ -156,12 +182,12 @@ export function InviteRegister() {
                 </Field>
                 <Field data-invalid={!!pwProblem || undefined}>
                   <FieldLabel htmlFor="reg-password">密码</FieldLabel>
-                  <InputPassword id="reg-password" value={form.password} onChange={set("password")} autoComplete="new-password" placeholder="至少 8 位，含字母和数字" required />
+                  <InputPassword id="reg-password" value={form.password} onChange={set("password")} onBlur={markTouched("password")} autoComplete="new-password" placeholder="至少 8 位，含字母和数字" required />
                   {pwProblem ? <FieldError>密码{pwProblem}</FieldError> : null}
                 </Field>
                 <Field data-invalid={!!mismatch || undefined}>
                   <FieldLabel htmlFor="reg-confirm">再输一次密码</FieldLabel>
-                  <InputPassword id="reg-confirm" value={form.confirm} onChange={set("confirm")} autoComplete="new-password" required />
+                  <InputPassword id="reg-confirm" value={form.confirm} onChange={set("confirm")} onBlur={markTouched("confirm")} autoComplete="new-password" required />
                   {mismatch ? <FieldError>{mismatch}</FieldError> : null}
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -179,9 +205,10 @@ export function InviteRegister() {
                   <Input id="reg-remark" value={form.remark} onChange={set("remark")} maxLength={100} />
                 </Field>
               </FieldGroup>
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
-              <Button type="submit" className="w-full" disabled={submitting || !!pwProblem || !!mismatch}>
-                {submitting ? "提交中…" : scope.autoApprove ? "加入" : "提交申请"}
+              {error ? <p role="alert" className="dz-animate-enter text-sm text-destructive">{error}</p> : null}
+              <Button type="submit" className="w-full" disabled={busy}>
+                {busy ? <Loader2 className="animate-spin" /> : null}
+                {busy ? "提交中…" : scope.autoApprove ? "加入" : "提交申请"}
               </Button>
             </form>
           </>

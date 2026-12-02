@@ -64,7 +64,7 @@ export function OrgView({ orgUnits, team }: { orgUnits: ProjectOrgUnit[]; team: 
       )}
       {unplaced.length ? (
         <p className="text-xs text-[color:var(--dz-warn)]">
-          还没归到部门的项目成员：{unplaced.map((m) => m.nickname).join("、")}（运营在“项目与分派”里设置所属部门）
+          还没归到部门的项目成员：{unplaced.map((m) => m.nickname).join("、")}（企业管理员可在「成员管理 › 企业成员」里设置所属部门）
         </p>
       ) : null}
     </section>

@@ -234,7 +234,8 @@ function CharterCard({
         </CollapsibleTrigger>
         <RowActions label={c.name || "任务书"} readOnly={readOnly} onRemove={onRemove} />
       </div>
-      <CollapsibleContent className="flex flex-col gap-4 border-t px-4 py-4">
+      <CollapsibleContent>
+        <div className="flex flex-col gap-4 border-t px-4 py-4">
         <div className="grid gap-3 md:grid-cols-[10rem_1fr_1fr]">
           {t("code", "项目编号")}
           {t("name", "项目名称")}
@@ -366,6 +367,7 @@ function CharterCard({
           </div>
         </Field>
         <WbsTable wbs={c.wbs ?? []} onChange={(wbs) => onChange({ wbs })} readOnly={readOnly} invalid={invalid} charterName={c.name} />
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,8 +26,16 @@ export default function TeamPage() {
   const [filter, setFilter] = useState<SystemRole | "all">("all");
   const users = useDzUsers();
   // 从运营看板的「开通咨询师账号」过来（?open=create）直接打开开通窗口。
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(params.get("open") === "create");
+  const setCreatingWithUrl = (open: boolean) => {
+    setCreating(open);
+    if (!open && params.has("open")) {
+      const next = new URLSearchParams(params);
+      next.delete("open");
+      setParams(next, { replace: true });
+    }
+  };
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
   const reset = useOpsMutation(opsApi.resetPassword);
   const setDisabled = useOpsMutation(opsApi.setAccountDisabled);
@@ -72,10 +80,7 @@ export default function TeamPage() {
       </FilterGroup>
 
       {users.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>账号加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(users.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert title="账号加载失败" description={errorMessage(users.error)} retrying={users.isFetching} onRetry={() => void users.refetch()} />
       ) : users.isLoading ? (
         <Skeleton className="h-48 rounded-xl" />
       ) : (
@@ -98,7 +103,7 @@ export default function TeamPage() {
                 </TableRow>
               ) : (
                 team.map((user) => (
-                  <TableRow key={user.id}>
+                  <TableRow key={user.id} className={user.disabled ? "text-muted-foreground" : undefined}>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2 font-medium">
                         {user.nickname || user.username}
@@ -133,7 +138,7 @@ export default function TeamPage() {
                       {canDisable(user) ? (
                         <ConfirmAction
                           trigger={
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" className={user.disabled ? undefined : "text-destructive hover:text-destructive"}>
                               {user.disabled ? <CirclePlay /> : <Ban />} {user.disabled ? "恢复" : "停用"}
                             </Button>
                           }
@@ -160,7 +165,7 @@ export default function TeamPage() {
 
       <CreateAccountDialog
         open={creating}
-        onOpenChange={setCreating}
+        onOpenChange={setCreatingWithUrl}
         title="开通咨询团队账号"
         description={isConsultAdmin ? "咨询管理员可以开通全部三类账号。" : "运营管理员可以开通咨询师账号。"}
         roles={creatableRoles}

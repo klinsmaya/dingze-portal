@@ -7,7 +7,7 @@ import { STAGES } from "@dingze/shared";
 
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { EmptyState } from "@/components/dingze/empty-state";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { useMyProjects } from "@/lib/dingze/queries";
 import { samplePath } from "@/lib/dingze/sample";
 import { useOwnEnterprise, useSelfProjectEnterprise } from "@/lib/dingze/self-project";
 import { OwnProjectDialog } from "@/pages/ops/components/projects-tab";
+import { cn } from "@/lib/utils";
 
 import { ProjectManageMenu } from "./components/project-manage";
 
@@ -52,7 +53,8 @@ function NewOwnProject({ enterprise, autoOpen }: { enterprise: Enterprise; autoO
 }
 
 export default function ProjectsPage() {
-  const { data: projects, isLoading, error } = useMyProjects();
+  const myProjects = useMyProjects();
+  const { data: projects, isLoading, error } = myProjects;
   const selfEnterprise = useSelfProjectEnterprise();
   const ownEnterprise = useOwnEnterprise();
   // 只有一个项目就直接进去（绝大多数企业用户），列表留给多项目的人。从项目里点「全部项目」「新建项目」
@@ -115,10 +117,12 @@ export default function ProjectsPage() {
       </div>
 
       {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>项目列表加载失败</AlertTitle>
-          <AlertDescription>{error instanceof Error ? error.message : "请稍后刷新重试"}</AlertDescription>
-        </Alert>
+        <ErrorAlert
+          title="项目列表加载失败"
+          description={errorMessage(error)}
+          retrying={myProjects.isFetching}
+          onRetry={() => void myProjects.refetch()}
+        />
       ) : isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -137,13 +141,13 @@ export default function ProjectsPage() {
         />
       ) : (
         <>
-        {archived.length ? (
+        {archived.length > 0 && active.length > 0 ? (
           <div className="flex gap-1" role="group" aria-label="项目状态">
-            <Button size="sm" variant={showArchived ? "ghost" : "secondary"} aria-pressed={!showArchived} disabled={active.length === 0} onClick={() => update({ archived: false })}>
-              进行中 {active.length}
+            <Button size="sm" variant={showArchived ? "ghost" : "secondary"} aria-pressed={!showArchived} onClick={() => update({ archived: false })}>
+              进行中 <span className="tabular-nums">{active.length}</span>
             </Button>
             <Button size="sm" variant={showArchived ? "secondary" : "ghost"} aria-pressed={showArchived} onClick={() => update({ archived: true })}>
-              已归档 {archived.length}
+              已归档 <span className="tabular-nums">{archived.length}</span>
             </Button>
           </div>
         ) : null}
@@ -192,7 +196,7 @@ export default function ProjectsPage() {
               to={project.next ? nextActionPath(project.id, project.next) : `/projects/${project.id}/overview`}
               className="group block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <Card className="h-full transition-colors group-hover:border-primary">
+              <Card className="h-full transition-[border-color,box-shadow,scale] duration-(--duration-fast) ease-(--ease-snappy) group-hover:border-primary group-hover:shadow-sm group-active:scale-[0.99]">
                 <CardHeader className={project.manageable ? "pr-12" : undefined}>
                   <CardDescription>{project.enterprise?.name ?? "未命名企业"}</CardDescription>
                   <CardTitle className="flex flex-wrap items-center gap-2 text-lg text-brand">
@@ -215,7 +219,7 @@ export default function ProjectsPage() {
                               </span>
                             </div>
                             <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                              <div className={pct === 100 ? "h-full bg-gold" : "h-full bg-brand"} style={{ width: `${pct}%` }} />
+                              <div className={cn("h-full origin-left rounded-full transition-transform duration-(--duration-slow) ease-(--ease-out)", pct === 100 ? "bg-gold" : "bg-brand")} style={{ transform: `scaleX(${pct / 100})` }} />
                             </div>
                           </div>
                         );
@@ -227,12 +231,12 @@ export default function ProjectsPage() {
                   <span>{SCENE_LABELS[project.scene] ?? project.scene}</span>
                   <span>{projectRoleLabel(project)}</span>
                 </div>
-                <div className="mt-1 flex items-center gap-2 rounded-lg bg-brand/5 px-3 py-2 group-hover:bg-brand/10">
+                <div className="mt-1 flex items-center gap-2 rounded-lg bg-brand/5 px-3 py-2 transition-colors duration-(--duration-fast) ease-(--ease-snappy) group-hover:bg-brand/10">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-brand">{project.next?.label ?? "进入项目"}</div>
                     {project.next?.hint ? <div className="truncate text-xs text-muted-foreground">{project.next.hint}</div> : null}
                   </div>
-                  <ArrowRight className="size-4 shrink-0 text-brand" />
+                  <ArrowRight className="size-4 shrink-0 text-brand transition-transform duration-(--duration-fast) ease-(--ease-snappy) group-hover:translate-x-0.5" />
                 </div>
                 </CardContent>
               </Card>

@@ -50,6 +50,7 @@ import { useProjectContext } from "../project-context";
 import { type EditSession, useEditSession } from "./edit-session";
 import { useAttachmentFill } from "./attachments";
 import { takeLaterSay } from "@/lib/dingze/coach-later";
+import { SmoothCollapse } from "@/components/dingze/motion";
 import { useMaterialUpload } from "./material-shared";
 
 const SAY = "dz:coach-say";
@@ -744,21 +745,21 @@ function RoleGuide({ role, code }: { role: PortalRole; code: string | null }) {
     // 指南可以被压矮（自己滚动），把高度让给对话区；对话区的最小高度见 CoachPanel。
     <section aria-label="怎么用" className="min-h-8 shrink overflow-y-auto border-b bg-muted/30 px-3 py-1.5 text-xs">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setCollapsed(open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1 py-0.5 font-semibold">
-          <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} />
+        <button type="button" onClick={() => setCollapsed(open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1 py-0.5 font-semibold transition-colors duration-(--duration-fast) hover:text-foreground">
+          <ChevronDown className={cn("size-3.5 shrink-0 transition-transform duration-(--duration-normal) ease-(--ease-out)", !open && "-rotate-90")} />
           怎么用 · {PORTAL_ROLE_LABELS[role]}
         </button>
         <Button size="xs" variant="ghost" onClick={ask}>
           下一步该怎么做？
         </Button>
       </div>
-      {open ? (
+      <SmoothCollapse open={open}>
         <ol className="mt-1 flex list-decimal flex-col gap-0.5 pl-5 leading-5 text-muted-foreground">
           {ROLE_GUIDES[role].map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ol>
-      ) : null}
+      </SmoothCollapse>
     </section>
   );
 }

@@ -193,6 +193,7 @@ const FIELD_NAMES: Record<string, string> = {
   need: "需求",
   stock: "存量",
   gap: "缺口",
+  approach: "补齐方式",
   remedy: "补齐方式",
   cells: "格子",
   level: "层级",

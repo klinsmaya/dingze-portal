@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
@@ -72,6 +72,12 @@ export function ImpactDialog({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setPicked(new Set());
+      setReason("");
+    }
+  }, [open]);
   const waiting = rows.filter((r) => r.stale).length;
   const reopenTogether = async () => {
     setBusy(true);
@@ -113,12 +119,12 @@ export function ImpactDialog({
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`一起解锁重开 ${picked.size} 张表的原因（必填，记入审计并通知项目成员和咨询师）`} className="min-h-14" />
         ) : null}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             关闭
           </Button>
           {canReopen && picked.size ? (
             <Button disabled={busy || !reason.trim()} onClick={() => void reopenTogether()}>
-              一起解锁重开 {picked.size} 张
+              {busy ? "重开中…" : `一起解锁重开 ${picked.size} 张`}
             </Button>
           ) : null}
         </DialogFooter>

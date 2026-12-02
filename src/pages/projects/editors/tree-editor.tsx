@@ -1030,10 +1030,10 @@ export function TreeMindMap<T extends TreeItem>({
             layerPatch,
           )}
           className={cn(
-            "flex items-center rounded-md border border-dashed text-xs transition-all",
+            "flex items-center rounded-md border border-dashed text-xs transition-[height,background-color,border-color,color,opacity] duration-(--duration-fast) ease-(--ease-out)",
             active
-              ? "h-9 min-w-56 border-brand bg-[color:var(--dz-cus-soft)] px-3 text-brand"
-              : "h-2.5 min-w-44 border-transparent",
+              ? "h-9 min-w-52 border-brand bg-[color:var(--dz-cus-soft)] px-3 text-brand opacity-100"
+              : "h-2.5 min-w-52 border-transparent opacity-60",
           )}
         >
           {active ? (
@@ -1098,7 +1098,7 @@ export function TreeMindMap<T extends TreeItem>({
         <div className={cn("relative flex items-center", roll && "my-3")}>
           {isSelected && !readOnly && editing !== n.id && !drag ? (
             <div
-              className="absolute -top-9 left-0 z-10 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-md"
+              className="dz-animate-pop absolute -top-9 left-0 z-10 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-md"
               role="toolbar"
               aria-label="节点工具条"
             >
@@ -1181,11 +1181,11 @@ export function TreeMindMap<T extends TreeItem>({
             onDoubleClick={() => !readOnly && setEditing(n.id)}
             onKeyDown={(event) => onKey(event, n)}
             className={cn(
-              "relative cursor-pointer rounded-lg border bg-card px-3 py-2 text-left text-sm shadow-xs outline-none transition-[box-shadow,opacity]",
+              "relative cursor-pointer rounded-lg border bg-card px-3 py-2 text-left text-sm shadow-xs outline-none transition-[border-color,opacity,scale] duration-(--duration-fast) ease-(--ease-snappy)",
               editing === n.id ? "w-80 ring-2 ring-brand" : "min-w-48 max-w-72",
               isSelected && editing !== n.id && "ring-2 ring-brand",
               invalid.has(n.id) && "border-destructive/50",
-              drag === n.id && "border-dashed opacity-45",
+              drag === n.id && "scale-[0.98] border-dashed opacity-45",
               drop?.key === n.id &&
                 (drop.ok
                   ? "outline-2 outline-offset-2 outline-dashed outline-brand"
@@ -1382,7 +1382,7 @@ export function TreeMindMap<T extends TreeItem>({
       {drag ? (
         <div className="sticky top-2 z-30 h-0">
           <div
-            className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#12384a] px-4 py-1.5 text-xs text-white shadow-lg"
+            className="dz-animate-enter mx-auto flex w-fit items-center gap-2 rounded-full bg-[#12384a] px-4 py-1.5 text-xs text-white shadow-lg"
             role="status"
           >
             <GripVertical className="size-3.5 opacity-70" /> <b>拖动中</b>{" "}
@@ -1396,7 +1396,7 @@ export function TreeMindMap<T extends TreeItem>({
       {preview ? (
         <div className="sticky top-14 z-30 h-0">
           <div
-            className="absolute top-12 right-3 w-72 rounded-xl border bg-popover p-3 text-xs shadow-lg"
+            className="dz-animate-enter absolute top-12 right-3 w-72 rounded-xl border bg-popover p-3 text-xs shadow-lg"
             role="status"
             aria-label="松开后会这样"
           >
@@ -1492,7 +1492,7 @@ export function TreeMindMap<T extends TreeItem>({
                     )}
                   >
                     {badge ? (
-                      <span className="mb-0.5 flex items-center gap-1 text-[10px] text-gold">
+                      <span className="mb-0.5 flex items-center gap-1 text-[10px] text-gold dark:text-brand-foreground/80">
                         <Target className="size-3" /> {badge}
                       </span>
                     ) : null}

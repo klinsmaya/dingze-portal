@@ -149,15 +149,24 @@ export function RowActions({
   onRemove,
   onMove,
   readOnly,
+  canMoveUp = true,
+  canMoveDown = true,
 }: {
   label: string;
   onRemove: () => void;
   onMove?: (delta: -1 | 1) => void;
   readOnly: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const latest = useRef({ onRemove, onMove });
-  latest.current = { onRemove, onMove };
+  const session = useEditSession();
+  const removeWithMeta = () => {
+    session?.nextMeta({ via: "structure", label: `删除「${label || "这一行"}」` });
+    onRemove();
+  };
+  const latest = useRef({ removeWithMeta, onMove });
+  latest.current = { removeWithMeta, onMove };
   useEffect(() => {
     if (readOnly) return;
     const row = ref.current?.closest<HTMLElement>("tr, li, [data-row]") ?? ref.current?.parentElement ?? null;
@@ -166,7 +175,7 @@ export function RowActions({
       if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.isComposing) return;
       const move = latest.current.onMove;
       const act =
-        event.key === "ArrowUp" && move ? () => move(-1) : event.key === "ArrowDown" && move ? () => move(1) : event.key === "Backspace" || event.key === "Delete" ? latest.current.onRemove : null;
+        event.key === "ArrowUp" && move ? () => move(-1) : event.key === "ArrowDown" && move ? () => move(1) : event.key === "Backspace" || event.key === "Delete" ? latest.current.removeWithMeta : null;
       if (!act) return;
       event.preventDefault();
       event.stopPropagation();
@@ -180,18 +189,18 @@ export function RowActions({
   }, [readOnly]);
   if (readOnly) return null;
   return (
-    <div ref={ref} className="flex shrink-0 items-center">
+    <div ref={ref} className="flex shrink-0 items-center gap-0.5">
       {onMove ? (
         <>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`上移 ${label}`} title="上移（Alt+Shift+↑）" onClick={() => onMove(-1)}>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={!canMoveUp} aria-label={`上移 ${label}`} title={canMoveUp ? "上移（Alt+Shift+↑）" : "已经在第一行"} onClick={() => onMove(-1)}>
             <ArrowUp />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`下移 ${label}`} title="下移（Alt+Shift+↓）" onClick={() => onMove(1)}>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={!canMoveDown} aria-label={`下移 ${label}`} title={canMoveDown ? "下移（Alt+Shift+↓）" : "已经在最后一行"} onClick={() => onMove(1)}>
             <ArrowDown />
           </Button>
         </>
       ) : null}
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`删除 ${label}`} title="删除（Alt+Shift+Backspace，可撤销）" onClick={onRemove}>
+      <Button type="button" variant="ghost" size="icon-sm" className="ml-1 text-muted-foreground hover:text-destructive" aria-label={`删除 ${label}`} title="删除（Alt+Shift+Backspace，可撤销）" onClick={removeWithMeta}>
         <Trash2 />
       </Button>
     </div>

@@ -1,9 +1,10 @@
-import { Building2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { EmptyState } from "@/components/dingze/empty-state";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { formatTime } from "@/lib/dingze/records";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -34,8 +35,16 @@ import { OpsPageHeader } from "./components/page-header";
 export default function EnterprisesPage() {
   const enterprises = useEnterprises();
   // 从运营看板的「开通企业」过来（?open=new）直接打开开通窗口。
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [provisioning, setProvisioning] = useState(params.get("open") === "new");
+  const closeProvisioning = (open: boolean) => {
+    setProvisioning(open);
+    if (!open && params.has("open")) {
+      const next = new URLSearchParams(params);
+      next.delete("open");
+      setParams(next, { replace: true });
+    }
+  };
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
   const [nextPath, setNextPath] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -52,22 +61,19 @@ export default function EnterprisesPage() {
       />
 
       {enterprises.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>企业列表加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(enterprises.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert title="企业列表加载失败" description={errorMessage(enterprises.error)} retrying={enterprises.isFetching} onRetry={() => void enterprises.refetch()} />
       ) : enterprises.isLoading ? (
         <Skeleton className="h-48 rounded-xl" />
       ) : !enterprises.data?.length ? (
-        <Empty className="border bg-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Building2 />
-            </EmptyMedia>
-            <EmptyTitle>还没有开通企业</EmptyTitle>
-            <EmptyDescription>开通企业会建立它的独立空间，并开通企业管理员账号。</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          className="bg-card"
+          text="还没有开通企业。开通企业会建立独立空间，并开通企业管理员账号。"
+          action={
+            <Button onClick={() => setProvisioning(true)}>
+              <Plus /> 开通企业
+            </Button>
+          }
+        />
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
@@ -100,8 +106,8 @@ export default function EnterprisesPage() {
                   <TableCell className="hidden sm:table-cell">
                     <Badge variant="outline">{e.projects?.length ?? 0} 个</Badge>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
-                    {new Date(e.createdAt).toLocaleDateString("zh-CN")}
+                  <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
+                    {formatTime(e.createdAt).slice(0, 10)}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/ops/enterprises/${e.id}`} />}>
@@ -117,7 +123,7 @@ export default function EnterprisesPage() {
 
       <ProvisionDialog
         open={provisioning}
-        onOpenChange={setProvisioning}
+        onOpenChange={closeProvisioning}
         onProvisioned={(enterpriseId, admin) => {
           const path = `/ops/enterprises/${enterpriseId}`;
           if (admin) {

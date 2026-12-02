@@ -7,11 +7,12 @@ import { nextAction } from "@dingze/shared";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/dingze/errors";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { SPREADSHEET_EXTENSIONS, UnsupportedFileError, extractText } from "@/lib/dingze/extract-text";
 import { uploadOriginal, useAddMaterial, useMaterial } from "@/lib/dingze/materials-api";
 import { askCoachLater } from "@/lib/dingze/coach-later";
+import { useRetainedValue } from "@/lib/dingze/motion";
 import { nextActionPath, progressOf } from "@/lib/dingze/progress";
-
 import { useProjectContext } from "../project-context";
 
 // 资料 used outside the 资料 page too: the workspace's 本步参考资料 and the chat's 上传资料.
@@ -84,17 +85,28 @@ export function useMaterialUpload({ offerFill = false }: { offerFill?: boolean }
 
 export function MaterialViewer({ id, onClose }: { id: number | null; onClose: () => void }) {
   const { project } = useProjectContext();
+  const open = !!id;
+  const shownId = useRetainedValue(id);
   const material = useMaterial(project, id);
+  const shownData = useRetainedValue(material.data, open);
   return (
     <Sheet open={!!id} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>{material.data?.title ?? "资料"}</SheetTitle>
+          <SheetTitle>{shownData?.title ?? "资料"}</SheetTitle>
           <SheetDescription>
-            资料编号 {id} · {material.data?.chars ?? 0} 字{material.data && material.data.chars > material.data.text.length ? "（显示前 20000 字）" : ""}
+            资料编号 {shownId ?? "—"} · {shownData?.chars ?? 0} 字{shownData && shownData.chars > shownData.text.length ? "（显示前 20000 字）" : ""}
           </SheetDescription>
         </SheetHeader>
-        <div className="px-4 pb-6 text-sm whitespace-pre-wrap">{material.isLoading ? <Skeleton className="h-64" /> : material.data?.text}</div>
+        <div className="px-4 pb-6 text-sm whitespace-pre-wrap">
+          {material.error ? (
+            <ErrorAlert description={errorMessage(material.error)} retrying={material.isFetching} onRetry={() => void material.refetch()} />
+          ) : material.isLoading && !shownData ? (
+            <Skeleton className="h-64" />
+          ) : (
+            shownData?.text
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );

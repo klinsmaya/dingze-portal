@@ -34,7 +34,9 @@ const REFERENCE_COLUMNS: { key: "baseline" | "benchmark" | "challenge"; label: s
 /** S1-07 (表 2-12): strategy KPI values by year, 前三后一, with baseline / benchmark / challenge. */
 export function KpiBreakdownEditor({ value, onChange, readOnly, issues, upstream, projectYear }: Props) {
   const invalid = errorAnchors(issues);
-  const years = value.years?.length ? value.years : defaultBreakdownYears(projectYear);
+  const defaultYears = defaultBreakdownYears(projectYear);
+  const years = value.years?.length ? value.years : defaultYears;
+  const isDefaultYears = years.length === defaultYears.length && years.every((y, i) => y === defaultYears[i]);
   const rows = value.rows ?? [];
   const fromKpis = breakdownRowsFromKpis(upstream["S1-06"], rows);
   const setRows = (next: KpiBreakdownRow[]) => onChange({ ...value, years, rows: next });
@@ -46,15 +48,17 @@ export function KpiBreakdownEditor({ value, onChange, readOnly, issues, upstream
         <ImportButton label="带入战略 KPI" count={fromKpis.length} readOnly={readOnly} onClick={() => setRows([...rows, ...fromKpis])} />
         {!readOnly ? (
           <>
-            <Button type="button" variant="outline" size="sm" onClick={() => setYears([...years, (years.at(-1) ?? projectYear) + 1])} disabled={years.length >= 6}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setYears([...years, (years.at(-1) ?? projectYear) + 1])} disabled={years.length >= 6} title={years.length >= 6 ? "最多分解 6 个年度" : undefined}>
               <Plus /> 加一年
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setYears(years.slice(0, -1))} disabled={years.length <= 3}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setYears(years.slice(0, -1))} disabled={years.length <= 3} title={years.length <= 3 ? "至少保留 3 个年度" : undefined}>
               <Minus /> 减一年
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setYears(defaultBreakdownYears(projectYear))}>
-              <RotateCcw /> 恢复前三后一
-            </Button>
+            {!isDefaultYears ? (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setYears(defaultYears)}>
+                <RotateCcw /> 恢复前三后一
+              </Button>
+            ) : null}
             <AddButton label="添加指标" onClick={() => setRows([...rows, breakdownRow()])} />
           </>
         ) : null}

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { ACTION_LABELS, STATUS_LABELS, VERSION_KIND_LABELS, getArtifactDef } from "@dingze/shared";
 
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProjectSummary } from "@/lib/dingze/api";
 import { errorMessage } from "@/lib/dingze/errors";
+import { useRetainedValue } from "@/lib/dingze/motion";
 import { formatTime } from "@/lib/dingze/records";
 import { getVersionPayload } from "@/lib/dingze/records-api";
 import { useArtifactHistory, useVersionDiff } from "@/lib/dingze/records-queries";
@@ -54,8 +56,10 @@ export function ArtifactHistorySheet({
   code: string | null;
   onClose: () => void;
 }) {
+  const open = !!code;
   const history = useArtifactHistory(project, code);
-  const versions = history.data?.versions ?? [];
+  const shownHistory = useRetainedValue(history.data, open);
+  const versions = shownHistory?.versions ?? [];
   const [pair, setPair] = useState<{ code: string; from: number; to: number } | null>(null);
   // Default comparison: the first AI draft (or first version) against the latest.
   const firstAi = [...versions].reverse().find((v) => v.kind === "ai_draft") ?? versions[versions.length - 1];
@@ -75,9 +79,9 @@ export function ArtifactHistorySheet({
     () => pathNamer({ before: fromPayload.data?.payload, after: toPayload.data?.payload }),
     [fromPayload.data, toPayload.data],
   );
-  const def = code ? getArtifactDef(code) : null;
-  const rounds = useMemo(() => lockRounds(history.data?.events ?? []), [history.data]);
-
+  const shownCode = useRetainedValue(code);
+  const def = shownCode ? getArtifactDef(shownCode) : null;
+  const rounds = useMemo(() => lockRounds(shownHistory?.events ?? []), [shownHistory]);
   return (
     <Sheet open={!!code} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-2xl">
@@ -87,7 +91,7 @@ export function ArtifactHistorySheet({
         </SheetHeader>
         <div className="px-4 pb-6">
           {history.error ? (
-            <p className="text-sm text-destructive">{errorMessage(history.error)}</p>
+            <ErrorAlert description={errorMessage(history.error)} retrying={history.isFetching} onRetry={() => void history.refetch()} />
           ) : history.isLoading ? (
             <Skeleton className="h-48" />
           ) : (
@@ -175,7 +179,7 @@ export function ArtifactHistorySheet({
               </TabsContent>
               <TabsContent value="events" className="pt-3">
                 <ol className="flex flex-col gap-2">
-                  {(history.data?.events ?? []).map((e, i) => (
+                  {(shownHistory?.events ?? []).map((e, i) => (
                     <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                       <span className="font-semibold">{ACTION_LABELS[e.action] ?? e.action}</span>
                       {e.rev ? <span className="tabular-nums text-muted-foreground">v{e.rev}</span> : null}

@@ -77,7 +77,7 @@ export function BookMethod({ def, sub, zone }: { def: ArtifactDef; sub?: number 
                 {g.next ? <p className="mt-1">下一步：{g.next}</p> : null}
                 {note?.ref ? <p className="mt-1 text-xs opacity-70">表图：{note.ref.replace(/；?pdf≈[^；]*/g, "")}</p> : null}
               </section>
-              <p className="text-[11px] opacity-70">【书】出自《自驱战略落地》；【平台】已批准的平台规则；【建议】补充的专业解释；【待确认】尚待方法论与产品签认。</p>
+              <p className="text-[11px] opacity-70">【书】出自《自驱战略落地》；【平台】平台落地规则；【建议】补充的专业说明。</p>
             </div>
           </details>
         </>

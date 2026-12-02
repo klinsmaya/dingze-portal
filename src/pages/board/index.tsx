@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, Inbox } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
@@ -13,12 +13,12 @@ import {
   waitingDays,
 } from "@dingze/shared";
 
+import { EmptyState } from "@/components/dingze/empty-state";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { StatusBadge } from "@/components/dingze/status-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,21 +73,11 @@ export default function ConsultantBoardPage() {
       <h1 className="font-heading text-2xl font-bold text-brand">咨询师工作台</h1>
 
       {board.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>工作台加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(board.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert title="工作台加载失败" description={errorMessage(board.error)} retrying={board.isFetching} onRetry={() => void board.refetch()} />
       ) : board.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : projects.length === 0 ? (
-        <Empty className="border bg-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Inbox />
-            </EmptyMedia>
-            <EmptyTitle>还没有负责的项目</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState className="bg-card" text="还没有负责的项目。" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -100,7 +90,7 @@ export default function ConsultantBoardPage() {
                   aria-pressed={active}
                   onClick={() => setBucket(active ? null : b.key)}
                   className={cn(
-                    "rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    "rounded-xl border bg-card p-4 text-left transition-[border-color,background-color,box-shadow,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:border-primary active:scale-[0.985] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                     b.key === "stale" && (counts.get("stale") ?? 0) > 0 && "border-destructive/40",
                     // 选中态要一眼看得出（测试反馈 8）：主色描边加一圈、浅主色底、数字变主色。
                     active && "border-primary bg-primary/10 ring-2 ring-primary"
@@ -114,18 +104,20 @@ export default function ConsultantBoardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <NativeSelect
-              aria-label="按企业筛选"
-              value={enterpriseId ?? ""}
-              onChange={(e) => setEnterpriseId(e.target.value ? Number(e.target.value) : null)}
-            >
-              <NativeSelectOption value="">全部企业</NativeSelectOption>
-              {enterprises.map(([id, name]) => (
-                <NativeSelectOption key={id} value={id}>
-                  {name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            {enterprises.length > 1 ? (
+              <NativeSelect
+                aria-label="按企业筛选"
+                value={enterpriseId ?? ""}
+                onChange={(e) => setEnterpriseId(e.target.value ? Number(e.target.value) : null)}
+              >
+                <NativeSelectOption value="">全部企业</NativeSelectOption>
+                {enterprises.map(([id, name]) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            ) : null}
             <FilterGroup value={stage} onChange={setStage} aria-label="按阶段筛选">
               <FilterItem value="all">全部阶段</FilterItem>
               {STAGES.map((s) => (
@@ -134,17 +126,40 @@ export default function ConsultantBoardPage() {
                 </FilterItem>
               ))}
             </FilterGroup>
+            {bucket || enterpriseId || stage !== "all" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setBucket(null);
+                  setEnterpriseId(null);
+                  setStage("all");
+                }}
+              >
+                重置筛选
+              </Button>
+            ) : null}
           </div>
 
           {visibleBuckets.length === 0 ? (
-            <Empty className="border bg-card">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ClipboardCheck />
-                </EmptyMedia>
-                <EmptyTitle>没有待处理的成果</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="bg-card"
+              text="没有符合当前筛选条件的待处理成果。"
+              action={
+                bucket || enterpriseId || stage !== "all" ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setBucket(null);
+                      setEnterpriseId(null);
+                      setStage("all");
+                    }}
+                  >
+                    重置筛选
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             visibleBuckets.map((b) => {
               const rows = items.filter((i) => i.bucket === b.key);

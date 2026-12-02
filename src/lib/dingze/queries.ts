@@ -43,7 +43,9 @@ export function useMyProjects() {
   return {
     ...projects,
     isLoading: spaces.isLoading || projects.isLoading,
+    isFetching: spaces.isFetching || projects.isFetching,
     error: spaces.error ?? projects.error,
+    refetch: () => (spaces.error || !spaces.data ? spaces.refetch() : projects.refetch()),
   };
 }
 

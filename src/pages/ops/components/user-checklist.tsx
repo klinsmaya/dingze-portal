@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SYSTEM_ROLE_LABELS, type DzUser } from "@/lib/dingze/ops-api";
@@ -36,7 +37,14 @@ export function UserChecklist({
       ) : null}
       <ul className="max-h-56 overflow-y-auto rounded-lg border">
         {visible.length === 0 ? (
-          <li className="px-3 py-4 text-center text-sm text-muted-foreground">{emptyText}</li>
+          <li className="flex flex-col items-center gap-2 px-3 py-4 text-center text-sm text-muted-foreground">
+            <span>{q.trim() ? `没有匹配「${q.trim()}」的账号` : emptyText}</span>
+            {q.trim() ? (
+              <Button type="button" size="xs" variant="outline" onClick={() => setQ("")}>
+                清空搜索
+              </Button>
+            ) : null}
+          </li>
         ) : (
           visible.map((u) => (
             <li key={u.id} className="border-b last:border-b-0">

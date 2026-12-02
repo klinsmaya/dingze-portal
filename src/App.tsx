@@ -69,7 +69,7 @@ function App() {
                       warnWhenUnsavedChanges: true,
                       disableTelemetry: true,
                       title: {
-                        text: "NocoBase",
+                        text: "自驱战略",
                         icon: <BrandLogo className="size-14 rounded-2xl" />,
                       },
                     }}

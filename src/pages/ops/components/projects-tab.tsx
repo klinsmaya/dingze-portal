@@ -1,5 +1,5 @@
 import { SERVICE_LABELS, selfProjectAllowed } from "@dingze/shared";
-import { ArrowRight, FolderKanban, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, MoreHorizontal, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useGetIdentity } from "@refinedev/core";
@@ -9,6 +9,7 @@ import { PROJECT_ROLE_LABELS, type ProjectRole } from "@dingze/shared";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/dingze/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -19,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -70,15 +71,15 @@ export function ProjectsTab({ detail }: { detail: EnterpriseDetail }) {
       </div>
 
       {detail.projects.length === 0 ? (
-        <Empty className="border bg-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FolderKanban />
-            </EmptyMedia>
-            <EmptyTitle>还没有项目</EmptyTitle>
-            <EmptyDescription>新建项目后，企业管理员默认是企业项目负责人；再在“成员”里分派咨询师。</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          className="bg-card"
+          text="还没有项目。新建项目后，企业管理员默认是企业项目负责人；再在“成员”里分派咨询师。"
+          action={
+            <Button onClick={() => setEditing("new")}>
+              <Plus /> 新建项目
+            </Button>
+          }
+        />
       ) : (
         detail.projects.map((project) => (
           <Card key={project.id}>
@@ -91,19 +92,26 @@ export function ProjectsTab({ detail }: { detail: EnterpriseDetail }) {
                 {project.name}
                 {project.status === "archived" ? <Badge variant="outline">已归档</Badge> : null}
               </CardTitle>
-              <CardAction className="flex flex-wrap gap-1">
+              <CardAction className="flex flex-wrap items-center gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setEditing(project)}>
                   <Pencil /> 编辑
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setStaffing(project)}>
                   <Users /> 成员
                 </Button>
-                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleting(project)}>
-                  <Trash2 /> 删除
-                </Button>
                 <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/projects/${project.id}/overview`} />}>
                   进入 <ArrowRight />
                 </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`更多操作：${project.name}`} />}>
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-36">
+                    <DropdownMenuItem variant="destructive" onClick={() => setDeleting(project)}>
+                      <Trash2 /> 删除项目…
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">

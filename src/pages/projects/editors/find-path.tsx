@@ -1,5 +1,5 @@
 import { BookOpen, Check, ChevronDown, TrendingUp } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
 import { type DecodeMap, type GoalPathSystem, type Perspective } from "@dingze/shared";
@@ -46,7 +46,7 @@ export function FindPathSteps({
         const current = step.no === active;
         const body = (
           <>
-            <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold", current ? "bg-brand-foreground text-brand" : n ? "bg-status-done text-status-done-foreground" : "bg-muted text-muted-foreground")}>
+            <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors duration-(--duration-fast) ease-(--ease-snappy)", current ? "bg-brand-foreground text-brand" : n ? "bg-status-done text-status-done-foreground" : "bg-muted text-muted-foreground")}>
               {n && !current ? <Check className="size-3" /> : step.no}
             </span>
             <span className="flex flex-col leading-tight">
@@ -57,7 +57,7 @@ export function FindPathSteps({
             </span>
           </>
         );
-        const className = cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left", current ? "bg-brand text-brand-foreground" : "hover:bg-accent");
+        const className = cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-(--duration-fast) ease-(--ease-snappy)", current ? "bg-brand text-brand-foreground" : "hover:bg-accent");
         const inMap = !!step.perspective;
         if (onPick && inMap) {
           return (
@@ -77,6 +77,17 @@ export function FindPathSteps({
   );
 }
 
+const subscribeDesktop = (onChange: () => void) => {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const mq = window.matchMedia("(min-width: 1024px)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+const getIsDesktop = () =>
+  typeof window === "undefined" || typeof window.matchMedia !== "function"
+    ? true
+    : window.matchMedia("(min-width: 1024px)").matches;
+
 /** 图 3-7 reference card (design 10 画面 1): ticked items are already on the map; click one to add it. */
 export function Figure37Card({
   used,
@@ -90,26 +101,28 @@ export function Figure37Card({
   readOnly: boolean;
   defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getIsDesktop, () => true);
+  const open = userOpen ?? (defaultOpen && isDesktop);
   if (!open) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setUserOpen(true)}
         aria-expanded={false}
-        className="flex items-center gap-1.5 rounded-lg border bg-popover px-3 py-1.5 text-xs font-semibold shadow-md hover:border-brand"
+        className="dz-animate-pop flex items-center gap-1.5 rounded-lg border bg-popover px-3 py-1.5 text-xs font-semibold shadow-md transition-[border-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:border-brand active:scale-[0.98]"
       >
         <BookOpen className="size-3.5" /> 图 3-7 · 增长战略 <ChevronDown className="size-3.5" />
       </button>
     );
   }
   return (
-    <aside aria-label="图 3-7 增长战略参考卡" className="w-60 rounded-xl border bg-popover text-sm shadow-lg">
+    <aside aria-label="图 3-7 增长战略参考卡" className="dz-animate-pop w-60 rounded-xl border bg-popover text-sm shadow-lg">
       <div className="flex items-center justify-between border-b px-3 py-2">
         <span className="flex items-center gap-1.5 font-heading text-sm font-bold">
           <BookOpen className="size-3.5" /> 图 3-7 · 增长战略
         </span>
-        <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)} aria-expanded>
+        <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setUserOpen(false)} aria-expanded>
           收起
         </button>
       </div>
@@ -132,9 +145,9 @@ export function Figure37Card({
                     disabled={readOnly}
                     onClick={() => onPick(item)}
                     title={`${figureTag(item)}：加一个一级路径`}
-                    className="flex items-center gap-2 rounded px-1 py-1 text-left text-[13px] hover:bg-muted disabled:opacity-60"
+                    className="flex items-center gap-2 rounded px-1 py-1 text-left text-[13px] transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted disabled:opacity-60"
                   >
-                    <span aria-hidden className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-sm border", on && "border-brand bg-brand text-brand-foreground")}>
+                    <span aria-hidden className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-(--duration-fast) ease-(--ease-snappy)", on && "border-brand bg-brand text-brand-foreground")}>
                       {on ? <Check className="size-3" /> : null}
                     </span>
                     <span className="flex-1">{item.label}</span>

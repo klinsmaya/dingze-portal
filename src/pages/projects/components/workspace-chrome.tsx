@@ -19,6 +19,7 @@ import {
   IndentIncrease,
   Keyboard,
   LassoSelect,
+  Loader2,
   Maximize,
   MessageSquarePlus,
   PanelRightClose,
@@ -64,12 +65,12 @@ export function SubsMenu({ projectId, items }: { projectId: number; items: Route
   const done = items.filter((i) => i.done).length;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full border px-2 text-xs text-muted-foreground hover:text-foreground">
+      <DropdownMenuTrigger className="group/subs flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full border px-2 text-xs text-muted-foreground transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted hover:text-foreground">
         <span className="truncate">本表小节{at >= 0 ? `：${items[at].short}` : ""}</span>
-        <span>
+        <span className="tabular-nums">
           {done}/{items.length}
         </span>
-        <ChevronDown className="size-3" />
+        <ChevronDown className="size-3 transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-popup-open/subs:rotate-180" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         {items.map((item, i) => (
@@ -91,11 +92,12 @@ export function PanelToggle({ slot, open, onToggle, count }: { slot: HTMLElement
       type="button"
       onClick={onToggle}
       aria-label={open ? "收起右栏" : "展开右栏（对话、批注、修改）"}
+      aria-expanded={open}
       title={open ? "收起右栏" : "展开右栏"}
-      className="relative flex size-9 items-center justify-center rounded-lg text-band-foreground hover:bg-white/10"
+      className="relative flex size-9 items-center justify-center rounded-lg text-band-foreground transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10 active:scale-95"
     >
       {open ? <PanelRightClose className="size-5" /> : <PanelRightOpen className="size-5" />}
-      {!open && count ? <span className="absolute -top-0.5 -right-0.5 rounded-full px-1 text-[10px] font-bold text-white" style={{ background: "var(--dz-comment)" }}>{count}</span> : null}
+      {!open && count ? <span className="dz-animate-pop absolute -top-0.5 -right-0.5 rounded-full px-1 text-[10px] font-bold text-white tabular-nums" style={{ background: "var(--dz-comment)" }}>{count}</span> : null}
     </button>,
     slot,
   );
@@ -117,13 +119,14 @@ export type MoreMenuProps = {
   onLasso: () => void;
   onHistory: () => void;
   onExport: () => void;
+  canExport?: boolean;
   /** 示例企业同一张表的地址（新窗口打开）。 */
   sample: string | null;
   onShortcuts: () => void;
 };
 
 /** 标题行右侧的“更多”：修订、批注、圈选、历史、导出、看示例、快捷键，各只在这里有一个入口。 */
-export function MoreMenu({ revision, comments, selecting, onLasso, onHistory, onExport, sample, onShortcuts }: MoreMenuProps) {
+export function MoreMenu({ revision, comments, selecting, onLasso, onHistory, onExport, canExport = true, sample, onShortcuts }: MoreMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -153,8 +156,8 @@ export function MoreMenu({ revision, comments, selecting, onLasso, onHistory, on
         <DropdownMenuItem onClick={onHistory}>
           <History /> 历史版本
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={onExport}>
-          <Download /> 导出…
+        <DropdownMenuItem disabled={!canExport} onClick={onExport} title={!canExport ? "保存过一次后才能导出" : undefined}>
+          <Download /> 导出…{!canExport ? <span className="ml-auto text-xs text-muted-foreground">保存后可用</span> : null}
         </DropdownMenuItem>
         {sample ? (
           <DropdownMenuItem render={<Link to={sample} target="_blank" rel="noopener" />}>
@@ -201,6 +204,8 @@ export function WhereRow({
   rev,
   unsaved,
   saving,
+  saveFailed,
+  onRetrySave,
 }: {
   crumbs: string[];
   /** 左栏收起时的“本表小节”下拉。 */
@@ -214,6 +219,8 @@ export function WhereRow({
   rev: number;
   unsaved: number;
   saving: boolean;
+  saveFailed?: boolean;
+  onRetrySave?: () => void;
 }) {
   return (
     <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -249,10 +256,24 @@ export function WhereRow({
         ))}
         {links}
         {next}
-        <span className="text-muted-foreground" title={unsaved ? "停笔后自动保存；Ctrl / ⌘ + S 立刻保存" : undefined}>
-          {saving ? "保存中…" : unsaved ? `${unsaved} 处未保存 · 稍后自动保存` : savedAt ? `已保存 ${formatTime(savedAt).slice(-5)}` : "还没保存过"}
-          {rev && !unsaved && !saving ? ` · v${rev}` : ""}
-        </span>
+        {saveFailed && onRetrySave ? (
+          <span className="flex items-center gap-1.5 text-destructive">
+            自动保存失败
+            <button
+              type="button"
+              onClick={onRetrySave}
+              className="rounded border border-destructive/40 px-1.5 py-px text-[11px] font-semibold transition-colors duration-(--duration-fast) hover:bg-destructive/10"
+            >
+              重试
+            </button>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums transition-colors duration-(--duration-fast)" title={unsaved ? "停笔后自动保存；Ctrl / ⌘ + S 立刻保存" : undefined}>
+            {saving ? <Loader2 className="size-3 animate-spin" /> : null}
+            {saving ? "保存中…" : unsaved ? `${unsaved} 处未保存 · 稍后自动保存` : savedAt ? `已保存 ${formatTime(savedAt).slice(-5)}` : "还没保存过"}
+            {rev && !unsaved && !saving ? ` · v${rev}` : ""}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -305,7 +326,7 @@ export function TitleRow({
                   role="radio"
                   aria-checked={chrome.view === v.key}
                   onClick={() => chrome.setView?.(v.key)}
-                  className={cn("flex h-7 items-center gap-1 rounded-md px-2.5 text-sm", chrome.view === v.key ? "bg-brand font-semibold text-brand-foreground" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("flex h-7 items-center gap-1 rounded-md px-2.5 text-sm transition-[color,background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) active:scale-[0.98]", chrome.view === v.key ? "bg-brand font-semibold text-brand-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}
                 >
                   {v.icon}
                   {v.label}
@@ -324,8 +345,8 @@ export function TitleRow({
           ) : null}
           {edit ? (
             <div role="group" aria-label="撤销与重做" className="flex items-center">
-              <ToolButton label="撤销" shortcut="Ctrl+Z" icon={<Undo2 />} onClick={edit.onUndo} disabled={!edit.canUndo} />
-              <ToolButton label="重做" shortcut="Ctrl+Shift+Z" icon={<Redo2 />} onClick={edit.onRedo} disabled={!edit.canRedo} />
+              <ToolButton label="撤销" shortcut="Ctrl+Z" icon={<Undo2 />} onClick={edit.onUndo} disabled={!edit.canUndo} disabledReason="暂无可撤销的操作" />
+              <ToolButton label="重做" shortcut="Ctrl+Shift+Z" icon={<Redo2 />} onClick={edit.onRedo} disabled={!edit.canRedo} disabledReason="暂无可重做的操作" />
             </div>
           ) : null}
           {method}
@@ -374,7 +395,7 @@ export function LinksButton({
     <Popover>
       <PopoverTrigger
         className={cn(
-          "flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted",
+          "group/links flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted",
           stale || downstream?.waiting ? "border-[color:var(--dz-warn)]/50" : "",
         )}
         title="上游输入与下游影响"
@@ -383,7 +404,7 @@ export function LinksButton({
         <span className={cn("size-1.5 rounded-full bg-current", INPUT_TONE[tone as InputItem["tone"]])} />
         <span className={INPUT_TONE[tone as InputItem["tone"]]}>{text}</span>
         {downstream?.waiting ? <span className="text-[color:var(--dz-warn)]">· 下游 {downstream.waiting} 张待核对</span> : null}
-        <ChevronDown className="size-3 text-muted-foreground" />
+        <ChevronDown className="size-3 text-muted-foreground transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-popup-open/links:rotate-180" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[26rem] max-w-[92vw] p-0 text-sm">
         {stale ? (
@@ -430,20 +451,25 @@ export function LinksButton({
 }
 
 /** 导出：整表、Word、图片、计划书各一个按钮；从“更多”里打开。 */
-export function ExportDialog({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+export function ExportDialog({ open, onClose, hasSaved = true, children }: { open: boolean; onClose: () => void; hasSaved?: boolean; children: ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? null : onClose())}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>导出</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col items-stretch gap-1.5 [&_button]:w-full [&_button]:justify-start">{children}</div>
+        {hasSaved ? (
+          <div className="flex flex-col items-stretch gap-1.5 [&_button]:w-full [&_button]:justify-start">{children}</div>
+        ) : (
+          <p className="text-sm text-muted-foreground">这张表还没有保存过，填写并保存后即可导出。</p>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ToolButton({ label, shortcut, icon, onClick, disabled, active, text }: { label: string; shortcut?: string; icon: ReactNode; onClick?: () => void; disabled?: boolean; active?: boolean; text?: boolean }) {
+function ToolButton({ label, shortcut, icon, onClick, disabled, disabledReason, active, text }: { label: string; shortcut?: string; icon: ReactNode; onClick?: () => void; disabled?: boolean; disabledReason?: string; active?: boolean; text?: boolean }) {
+  const isDisabled = disabled || !onClick;
   return (
     <Button
       type="button"
@@ -451,8 +477,8 @@ function ToolButton({ label, shortcut, icon, onClick, disabled, active, text }: 
       size={text ? "sm" : "icon-sm"}
       aria-label={label}
       aria-pressed={active}
-      title={`${label}${shortcut ? `（${shortcut}）` : ""}${disabled ? " · 先在图或表里选中一项" : ""}`}
-      disabled={disabled || !onClick}
+      title={`${label}${shortcut ? `（${shortcut}）` : ""}${isDisabled && disabledReason ? ` · ${disabledReason}` : ""}`}
+      disabled={isDisabled}
       onClick={onClick}
     >
       {icon}
@@ -472,29 +498,30 @@ export function hasToolbar(chrome: EditorChrome | null): boolean {
 export function StructureToolbar({ chrome, readOnly }: { chrome: EditorChrome | null; readOnly: boolean }) {
   const t = chrome?.tools;
   const off = readOnly || !t?.selected;
+  const reason = readOnly ? "当前只读，无法调整结构" : "先在图或表里选中一项";
   const z = chrome?.zoom;
   if (!hasToolbar(chrome)) return null;
   return (
     <div role="toolbar" aria-label="调整工具条" className="flex min-h-10 flex-wrap items-center gap-0.5">
       {t ? (
         <>
-          <ToolButton text label="下级" shortcut="Tab" icon={<CornerDownRight />} onClick={t.child} disabled={off} />
-          <ToolButton text label="同级" shortcut="Enter" icon={<Plus />} onClick={t.sibling} disabled={off} />
+          <ToolButton text label="下级" shortcut="Tab" icon={<CornerDownRight />} onClick={t.child} disabled={off} disabledReason={reason} />
+          <ToolButton text label="同级" shortcut="Enter" icon={<Plus />} onClick={t.sibling} disabled={off} disabledReason={reason} />
           <Sep />
-          <ToolButton label="升一级" shortcut="Alt+Shift+←" icon={<IndentDecrease />} onClick={t.outdent} disabled={off} />
-          <ToolButton label="降一级" shortcut="Alt+Shift+→" icon={<IndentIncrease />} onClick={t.indent} disabled={off} />
-          <ToolButton label="上移" shortcut="Alt+Shift+↑" icon={<ArrowUp />} onClick={t.up} disabled={off} />
-          <ToolButton label="下移" shortcut="Alt+Shift+↓" icon={<ArrowDown />} onClick={t.down} disabled={off} />
+          <ToolButton label="升一级" shortcut="Alt+Shift+←" icon={<IndentDecrease />} onClick={t.outdent} disabled={off} disabledReason={reason} />
+          <ToolButton label="降一级" shortcut="Alt+Shift+→" icon={<IndentIncrease />} onClick={t.indent} disabled={off} disabledReason={reason} />
+          <ToolButton label="上移" shortcut="Alt+Shift+↑" icon={<ArrowUp />} onClick={t.up} disabled={off} disabledReason={reason} />
+          <ToolButton label="下移" shortcut="Alt+Shift+↓" icon={<ArrowDown />} onClick={t.down} disabled={off} disabledReason={reason} />
           <Sep />
-          <ToolButton text label="移动到…" shortcut="Shift+F10" icon={<FolderInput />} onClick={t.moveTo} disabled={off} />
+          <ToolButton text label="移动到…" shortcut="Shift+F10" icon={<FolderInput />} onClick={t.moveTo} disabled={off} disabledReason={reason} />
           {t.split || t.merge ? (
             <>
-              <ToolButton label="拆分" icon={<Split />} onClick={t.split} disabled={off} />
-              <ToolButton label="合并" icon={<Combine />} onClick={t.merge} disabled={off} />
+              <ToolButton label="拆分" icon={<Split />} onClick={t.split} disabled={off} disabledReason={reason} />
+              <ToolButton label="合并" icon={<Combine />} onClick={t.merge} disabled={off} disabledReason={reason} />
             </>
           ) : null}
           <Sep />
-          <ToolButton label="删除" shortcut="Delete" icon={<Trash2 className="text-destructive" />} onClick={t.remove} disabled={off} />
+          <ToolButton label="删除" shortcut="Delete" icon={<Trash2 className="text-destructive" />} onClick={t.remove} disabled={off} disabledReason={reason} />
         </>
       ) : null}
       <span className="flex-1" />

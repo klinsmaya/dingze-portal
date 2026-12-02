@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/dingze/empty-state";
+import { SmoothCollapse } from "@/components/dingze/motion";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -11,6 +12,7 @@ import type { ProjectSummary, ProjectTeamMember } from "@/lib/dingze/api";
 import { type CommentThread, useAddComment, useComments, useResolveComment } from "@/lib/dingze/comments-api";
 import { errorMessage } from "@/lib/dingze/errors";
 import { locateAnchor } from "@/lib/dingze/locate";
+import { scrollIntoViewSmooth } from "@/lib/dingze/motion";
 import { formatTime } from "@/lib/dingze/records";
 import { cn } from "@/lib/utils";
 
@@ -190,23 +192,25 @@ function Thread({
             <CircleCheck /> 解决
           </Button>
         ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`批注 ${no ?? ""} 的更多操作`} />}>
-            <Ellipsis />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-44">
-            {anchors.length ? (
-              <DropdownMenuItem onClick={() => locateAll(anchors)}>
-                <LocateFixed /> 定位
-              </DropdownMenuItem>
-            ) : null}
-            {canFix ? (
-              <DropdownMenuItem onClick={fixWithCoach}>
-                <Bot /> 让数字咨询师改
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {anchors.length > 0 || canFix ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`批注 ${no ?? ""} 的更多操作`} />}>
+              <Ellipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-44">
+              {anchors.length ? (
+                <DropdownMenuItem onClick={() => locateAll(anchors)}>
+                  <LocateFixed /> 定位
+                </DropdownMenuItem>
+              ) : null}
+              {canFix ? (
+                <DropdownMenuItem onClick={fixWithCoach}>
+                  <Bot /> 让数字咨询师改
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
     </li>
   );
@@ -252,7 +256,7 @@ export function CommentsPanel({
 
   useEffect(() => {
     if (!highlightId || !comments.data) return;
-    document.getElementById(`comment-${highlightId}`)?.scrollIntoView({ block: "nearest" });
+    scrollIntoViewSmooth(document.getElementById(`comment-${highlightId}`), { block: "nearest" });
     const thread = comments.data.find((t) => t.id === highlightId);
     if (thread?.anchor) window.setTimeout(() => locateAnchor(thread.anchor!), 300);
   }, [highlightId, comments.data]);
@@ -272,15 +276,19 @@ export function CommentsPanel({
   const open = sorted.filter((t) => !t.resolved);
   const resolved = sorted.filter((t) => t.resolved);
   const fail = (error: unknown) => toast.error(errorMessage(error));
+  const pickFilter = (key: Filter) => {
+    setFilter(key);
+    if (key === "all") setShowResolved(true);
+  };
   const chip = (key: Filter, label: string, n: number) => (
     <button
       type="button"
       aria-pressed={filter === key}
-      onClick={() => setFilter(key)}
-      className={cn("rounded-full border px-2.5 py-0.5 text-xs", filter === key ? "border-[color:var(--dz-comment)] font-semibold" : "text-muted-foreground hover:text-foreground")}
+      onClick={() => pickFilter(key)}
+      className={cn("rounded-full border px-2.5 py-0.5 text-xs transition-[color,background-color,border-color,scale] duration-(--duration-fast) ease-(--ease-snappy) active:scale-[0.97]", filter === key ? "border-[color:var(--dz-comment)] font-semibold" : "text-muted-foreground hover:text-foreground")}
       style={filter === key ? { color: "var(--dz-comment)", background: "color-mix(in oklab, var(--dz-comment) 10%, transparent)" } : undefined}
     >
-      {label} {n}
+      {label} <span className="tabular-nums">{n}</span>
     </button>
   );
 
@@ -354,15 +362,20 @@ export function CommentsPanel({
           )}
           {resolved.length ? (
             <div className="text-xs text-muted-foreground">
-              <button type="button" className="flex items-center gap-1 hover:text-foreground" aria-expanded={showResolved || filter === "all"} onClick={() => setShowResolved((v) => !v)}>
-                <ChevronRight className={cn("size-3.5 transition-transform", (showResolved || filter === "all") && "rotate-90")} />
+              <button
+                type="button"
+                className="flex items-center gap-1 transition-colors duration-(--duration-fast) hover:text-foreground"
+                aria-expanded={showResolved}
+                onClick={() => setShowResolved((v) => !v)}
+              >
+                <ChevronRight className={cn("size-3.5 transition-transform duration-(--duration-normal) ease-(--ease-out)", showResolved && "rotate-90")} />
                 已解决 {resolved.length} 条 ·{" "}
                 {resolved
                   .slice(0, 3)
                   .map((t) => `${circled(numberOf(t.id) ?? 0)} ${t.author}「${t.content.slice(0, 12)}${t.content.length > 12 ? "…" : ""}」`)
                   .join(" ")}
               </button>
-              {showResolved || filter === "all" ? (
+              <SmoothCollapse open={showResolved}>
                 <ul className="mt-2 flex flex-col gap-1.5">
                   {resolved.map((t) => (
                     <li key={t.id} id={`comment-${t.id}`} className="flex items-start gap-2 rounded-lg border bg-card/60 px-2.5 py-2">
@@ -379,7 +392,7 @@ export function CommentsPanel({
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              </SmoothCollapse>
             </div>
           ) : null}
         </>

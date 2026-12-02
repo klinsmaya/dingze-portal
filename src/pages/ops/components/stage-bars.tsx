@@ -11,7 +11,10 @@ export function StageBars({ stages }: { stages: OpsBoardProject["stages"] }) {
           <div key={s.key} className="flex items-center gap-2 text-xs" title={`${s.name}：已定版 ${s.locked} / ${s.total} 项 P0 成果`}>
             <span className="w-14 shrink-0 text-muted-foreground">{s.name}</span>
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <span className={cn("block h-full rounded-full", done ? "bg-status-done-foreground" : "bg-brand")} style={{ width: `${s.total ? (s.locked / s.total) * 100 : 0}%` }} />
+              <span
+                className={cn("block h-full origin-left rounded-full transition-transform duration-(--duration-slow) ease-(--ease-out)", done ? "bg-status-done-foreground" : "bg-brand")}
+                style={{ transform: `scaleX(${s.total ? s.locked / s.total : 0})` }}
+              />
             </span>
             <span className="w-9 shrink-0 text-right tabular-nums">
               {s.locked}/{s.total}

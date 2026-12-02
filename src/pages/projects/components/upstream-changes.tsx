@@ -1,5 +1,5 @@
 import { Crosshair } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
@@ -43,6 +43,9 @@ export function UpstreamChangesDialog({
   const changes = useUpstreamChanges(project, code, open);
   const ack = useAcknowledgeUpstream(project, code);
   const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!open) setNote("");
+  }, [open]);
   const list = changes.data?.changes ?? [];
   const reopened = list.filter((c) => c.reopened);
   // 每条上游改动 → 本表里引用了那一条的行，点一下关掉弹层、滚到那一行。
@@ -119,7 +122,7 @@ export function UpstreamChangesDialog({
           <p className="text-xs text-muted-foreground">{locked ? "由企业项目负责人或咨询师确认是否受影响。" : "由能修改这张表的人核对。"}</p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={ack.isPending}>
             关闭
           </Button>
           {canAcknowledge ? (
@@ -136,7 +139,7 @@ export function UpstreamChangesDialog({
                   })
                 }
               >
-                {locked ? "已核对，保持定版" : "已核对"}
+                {ack.isPending ? "核对中…" : locked ? "已核对，保持定版" : "已核对"}
               </Button>
             </span>
           ) : null}

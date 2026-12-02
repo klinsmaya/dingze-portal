@@ -1,11 +1,12 @@
-import { ArrowLeft, CalendarClock, FileCheck2, UserRoundCheck } from "lucide-react";
+import { ArrowLeft, CalendarClock, FileCheck2, Loader2, UserRoundCheck } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { EXPERT_TOPICS, type ExpertAction } from "@dingze/shared";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useConfirm } from "@/components/dingze/confirm";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,20 +43,45 @@ function Section({ title, icon, children }: { title: string; icon?: ReactNode; c
 }
 
 function Actions({ request }: { request: ExpertRequestDetail }) {
+  const { confirm } = useConfirm();
   const act = useExpertAction();
-  const [expertId, setExpertId] = useState(request.expertId ? String(request.expertId) : "");
+  const [pendingAction, setPendingAction] = useState<ExpertAction | null>(null);
+  const defaultExpertId = request.expertId
+    ? String(request.expertId)
+    : request.candidates.length === 1
+      ? String(request.candidates[0].id)
+      : "";
+  const [expertId, setExpertId] = useState(defaultExpertId);
   const [scheduledAt, setScheduledAt] = useState(localInput(request.scheduledAt));
   const [channel, setChannel] = useState(request.channel);
   const [minutes, setMinutes] = useState(request.minutes);
   const [opinion, setOpinion] = useState(request.opinion);
   const [note, setNote] = useState("");
-  const run = (action: ExpertAction, values: Record<string, unknown>, done: string) =>
+
+  const run = (action: ExpertAction, values: Record<string, unknown>, done: string) => {
+    setPendingAction(action);
     act.mutate(
       { id: request.id, action, ...values },
-      { onSuccess: () => toast.success(done), onError: (error) => toast.error(errorMessage(error)) }
+      {
+        onSuccess: () => toast.success(done),
+        onError: (error) => toast.error(errorMessage(error)),
+        onSettled: () => setPendingAction(null),
+      },
     );
+  };
+  const confirmCloseOrCancel = async (action: "close" | "cancel") => {
+    const ok = await confirm({
+      title: action === "close" ? "确认收到专家意见并关闭这条咨询？" : "撤回这条专家咨询申请？",
+      description: action === "close" ? "关闭后将存档，不能再重新打开。" : "撤回后这条申请会结束，如需咨询需重新发起。",
+      confirmLabel: action === "close" ? "确认并关闭" : "确认撤回",
+      destructive: action === "cancel",
+    });
+    if (!ok) return;
+    run(action, { closeNote: note.trim() }, action === "close" ? "已关闭" : "已撤回");
+  };
   const { can } = request;
   if (!Object.values(can).some(Boolean)) return null;
+  const sameExpert = !!request.expertId && Number(expertId) === request.expertId;
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,8 +97,13 @@ function Actions({ request }: { request: ExpertRequestDetail }) {
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <Button disabled={!expertId || act.isPending} onClick={() => run("assign", { expertId: Number(expertId) }, "已分派，已通知专家和申请人")}>
-                {request.expertId ? "改派" : "受理并分派"}
+              <Button
+                disabled={!expertId || sameExpert || act.isPending}
+                title={sameExpert ? "当前已分派给这位专家" : undefined}
+                onClick={() => run("assign", { expertId: Number(expertId) }, "已分派，已通知专家和申请人")}
+              >
+                {pendingAction === "assign" ? <Loader2 className="animate-spin" /> : null}
+                {pendingAction === "assign" ? "处理中…" : request.expertId ? "改派" : "受理并分派"}
               </Button>
             </>
           ) : (
@@ -95,7 +126,8 @@ function Actions({ request }: { request: ExpertRequestDetail }) {
             disabled={!scheduledAt || act.isPending}
             onClick={() => run("schedule", { scheduledAt: new Date(scheduledAt).toISOString(), channel: channel.trim() }, "已预约，已通知申请人")}
           >
-            {request.scheduledAt ? "更新预约" : "预约"}
+            {pendingAction === "schedule" ? <Loader2 className="animate-spin" /> : null}
+            {pendingAction === "schedule" ? "保存中…" : request.scheduledAt ? "更新预约" : "预约"}
           </Button>
         </Section>
       ) : null}
@@ -111,7 +143,8 @@ function Actions({ request }: { request: ExpertRequestDetail }) {
             <Textarea id="expert-opinion" value={opinion} onChange={(e) => setOpinion(e.target.value)} className="min-h-28" placeholder="结论、理由，以及建议调整的成果和下一步。" />
           </div>
           <Button disabled={!opinion.trim() || act.isPending} onClick={() => run("answer", { minutes: minutes.trim(), opinion: opinion.trim() }, "意见已提交，已通知申请人和企业项目负责人")}>
-            {request.opinion ? "更新意见" : "提交意见"}
+            {pendingAction === "answer" ? <Loader2 className="animate-spin" /> : null}
+            {pendingAction === "answer" ? "提交中…" : request.opinion ? "更新意见" : "提交意见"}
           </Button>
         </Section>
       ) : null}
@@ -120,12 +153,14 @@ function Actions({ request }: { request: ExpertRequestDetail }) {
         <Section title={can.close ? "确认收到并关闭" : "撤回申请"}>
           <Textarea aria-label={can.close ? "关闭说明" : "撤回原因"} value={note} onChange={(e) => setNote(e.target.value)} placeholder={can.close ? "如何采纳（选填），例如：纳入下季度复盘。" : "撤回原因（选填）"} className="min-h-16" />
           {can.close ? (
-            <Button disabled={act.isPending} onClick={() => run("close", { closeNote: note.trim() }, "已关闭")}>
-              确认并关闭
+            <Button disabled={act.isPending} onClick={() => void confirmCloseOrCancel("close")}>
+              {pendingAction === "close" ? <Loader2 className="animate-spin" /> : null}
+              {pendingAction === "close" ? "关闭中…" : "确认并关闭"}
             </Button>
           ) : (
-            <Button variant="outline" disabled={act.isPending} onClick={() => run("cancel", { closeNote: note.trim() }, "已撤回")}>
-              撤回申请
+            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={act.isPending} onClick={() => void confirmCloseOrCancel("cancel")}>
+              {pendingAction === "cancel" ? <Loader2 className="animate-spin" /> : null}
+              {pendingAction === "cancel" ? "撤回中…" : "撤回申请"}
             </Button>
           )}
         </Section>
@@ -145,10 +180,12 @@ export default function ExpertDetailPage() {
         <ArrowLeft className="size-4" /> 专家咨询
       </Link>
       {request.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>打不开这条咨询</AlertTitle>
-          <AlertDescription>{errorMessage(request.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert
+          title="打不开这条咨询"
+          description={errorMessage(request.error)}
+          retrying={request.isFetching}
+          onRetry={() => void request.refetch()}
+        />
       ) : request.isLoading || !r ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : (
@@ -207,7 +244,7 @@ export default function ExpertDetailPage() {
                 )}
               </Section>
             </div>
-            <Actions key={`${r.status}-${r.expertId}`} request={r} />
+            <Actions key={`${r.id}-${r.status}-${r.expertId ?? ""}`} request={r} />
           </div>
         </>
       )}

@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
@@ -26,8 +26,12 @@ export function FirstRunGuide({ open, onClose, startHref, variant = "lead" }: { 
   const steps = employee ? EMPLOYEE_GUIDE : GUIDE_STEPS.filter((s) => s.no !== 1);
   const offset = employee ? 0 : 1;
   const [page, setPage] = useState(0);
-  const step = steps[page];
-  const last = page === steps.length - 1;
+  useEffect(() => {
+    if (!open) setPage(0);
+  }, [open]);
+  const safePage = Math.min(page, steps.length - 1);
+  const step = steps[safePage];
+  const last = safePage === steps.length - 1;
   return (
     <Dialog open={open} onOpenChange={(o) => (!o ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-lg">
@@ -41,16 +45,16 @@ export function FirstRunGuide({ open, onClose, startHref, variant = "lead" }: { 
               <button
                 type="button"
                 onClick={() => setPage(i)}
-                aria-current={i === page ? "step" : undefined}
-                className={`flex w-full flex-col items-center gap-1 rounded-md px-1 py-1.5 text-xs ${i === page ? "bg-accent font-semibold" : "text-muted-foreground hover:bg-muted"}`}
+                aria-current={i === safePage ? "step" : undefined}
+                className={`flex w-full flex-col items-center gap-1 rounded-md px-1 py-1.5 text-xs transition-colors duration-(--duration-fast) ease-(--ease-snappy) ${i === safePage ? "bg-accent font-semibold" : "text-muted-foreground hover:bg-muted"}`}
               >
-                <span className={`flex size-6 items-center justify-center rounded-full font-bold ${i === page ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{s.no! - offset}</span>
+                <span className={`flex size-6 items-center justify-center rounded-full font-bold transition-colors duration-(--duration-fast) ${i === safePage ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{s.no! - offset}</span>
                 {s.title}
               </button>
             </li>
           ))}
         </ol>
-        <div className="min-h-32 rounded-xl border bg-card p-4">
+        <div key={step.title} className="dz-animate-enter min-h-32 rounded-xl border bg-card p-4">
           <h3 className="font-heading text-lg font-bold">
             第 {step.no! - offset} 步 · {step.title}
           </h3>
@@ -70,8 +74,8 @@ export function FirstRunGuide({ open, onClose, startHref, variant = "lead" }: { 
             </Button>
           </span>
           <span className="flex gap-2">
-            {page > 0 ? (
-              <Button variant="outline" onClick={() => setPage(page - 1)}>
+            {safePage > 0 ? (
+              <Button variant="outline" onClick={() => setPage(safePage - 1)}>
                 上一步
               </Button>
             ) : null}
@@ -80,7 +84,7 @@ export function FirstRunGuide({ open, onClose, startHref, variant = "lead" }: { 
                 {employee ? "去填表" : "开始：上传资料"} <ArrowRight />
               </Button>
             ) : (
-              <Button onClick={() => setPage(page + 1)}>
+              <Button onClick={() => setPage(safePage + 1)}>
                 下一步 <ArrowRight />
               </Button>
             )}

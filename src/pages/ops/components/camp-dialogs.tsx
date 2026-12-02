@@ -62,7 +62,7 @@ export function CampFormDialog({ open, onClose, camp, onSaved }: { open: boolean
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="camp-name">批次名称</FieldLabel>
-              <Input id="camp-name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="例如：2027 春季第 1 期" required />
+              <Input id="camp-name" autoFocus value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="例如：2027 春季第 1 期" required />
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field>
@@ -89,21 +89,26 @@ export function CampFormDialog({ open, onClose, camp, onSaved }: { open: boolean
               <Input id="camp-location" value={form.location} onChange={(e) => set("location", e.target.value)} />
             </Field>
             <FieldSet>
-              <FieldLegend variant="label">今日目标表</FieldLegend>
+              <FieldLegend variant="label">今日目标表（已选 {form.focusCodes.length} / 8）</FieldLegend>
               <FieldDescription>现场看板按这几张表看各企业做到哪一步；每天开课前换成当天要完成的表，最多 8 张。</FieldDescription>
               <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2">
-                {FOCUS_CHOICES.map((a) => (
-                  <label key={a.code} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50">
-                    <Checkbox
-                      checked={form.focusCodes.includes(a.code)}
-                      onCheckedChange={(checked) =>
-                        set("focusCodes", checked ? [...form.focusCodes, a.code].slice(0, 8) : form.focusCodes.filter((c) => c !== a.code))
-                      }
-                    />
-                    <span className="text-xs text-muted-foreground">{a.specId}</span>
-                    <span className="truncate">{a.plain}</span>
-                  </label>
-                ))}
+                {FOCUS_CHOICES.map((a) => {
+                  const checked = form.focusCodes.includes(a.code);
+                  const atLimit = !checked && form.focusCodes.length >= 8;
+                  return (
+                    <label key={a.code} className={atLimit ? "flex cursor-not-allowed items-center gap-2 rounded px-2 py-1 text-sm opacity-50" : "flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50"}>
+                      <Checkbox
+                        checked={checked}
+                        disabled={atLimit}
+                        onCheckedChange={(v) =>
+                          set("focusCodes", v ? [...form.focusCodes, a.code].slice(0, 8) : form.focusCodes.filter((c) => c !== a.code))
+                        }
+                      />
+                      <span className="text-xs text-muted-foreground">{a.specId}</span>
+                      <span className="truncate">{a.plain}</span>
+                    </label>
+                  );
+                })}
               </div>
             </FieldSet>
             <Field>
@@ -112,11 +117,11 @@ export function CampFormDialog({ open, onClose, camp, onSaved }: { open: boolean
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>
               取消
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              保存
+              {save.isPending ? "保存中…" : "保存"}
             </Button>
           </DialogFooter>
         </form>
@@ -129,16 +134,35 @@ export type IssuedRow = { label: string; username?: string; password?: string | 
 
 /** 批量开通的结果。初始密码只在这里出现一次，可以下载成清单。 */
 export function IssuedListDialog({ title, rows, onClose }: { title: string; rows: IssuedRow[] | null; onClose: () => void }) {
-  const issued = (rows ?? []).filter((r) => r.ok && r.password);
+  const [downloaded, setDownloaded] = useState(false);
+  const [shownRows, setShownRows] = useState<IssuedRow[] | null>(rows);
+  if (rows && rows !== shownRows) {
+    setShownRows(rows);
+    setDownloaded(false);
+  }
+  const display = rows ?? shownRows ?? [];
+  const issued = display.filter((r) => r.ok && r.password);
+  const guardClose = issued.length > 0 && !downloaded;
   return (
-    <Dialog open={!!rows} onOpenChange={(o) => (!o ? onClose() : undefined)}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+    <Dialog
+      open={!!rows}
+      onOpenChange={(o) => {
+        if (!o) {
+          if (guardClose) {
+            toast.info("请先下载账号清单，或点「我已保存」关闭");
+            return;
+          }
+          onClose();
+        }
+      }}
+    >
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl" showCloseButton={!guardClose}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="size-4" /> {title}
           </DialogTitle>
           <DialogDescription>
-            成功 {(rows ?? []).filter((r) => r.ok).length} 条，失败 {(rows ?? []).filter((r) => !r.ok).length} 条。初始密码只显示这一次，请下载清单后通过安全渠道发给本人。
+            成功 {display.filter((r) => r.ok).length} 条，失败 {display.filter((r) => !r.ok).length} 条。初始密码只显示这一次，请下载清单后通过安全渠道发给本人。
           </DialogDescription>
         </DialogHeader>
         <Table>
@@ -150,7 +174,7 @@ export function IssuedListDialog({ title, rows, onClose }: { title: string; rows
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(rows ?? []).map((r, i) => (
+            {display.map((r, i) => (
               <TableRow key={i}>
                 <TableCell className="font-medium">{r.label}</TableCell>
                 <TableCell className="font-mono text-xs">{r.username ?? "—"}</TableCell>
@@ -158,7 +182,7 @@ export function IssuedListDialog({ title, rows, onClose }: { title: string; rows
                   {!r.ok ? (
                     <span className="text-destructive">{r.error}</span>
                   ) : r.password ? (
-                    <span className="font-mono">{r.password}</span>
+                    <span className="font-mono select-all">{r.password}</span>
                   ) : (
                     <span className="text-muted-foreground">{r.note ?? "已有账号，已加入项目"}</span>
                   )}
@@ -171,7 +195,11 @@ export function IssuedListDialog({ title, rows, onClose }: { title: string; rows
           <Button
             variant="outline"
             disabled={!issued.length}
-            onClick={() => downloadCsv(`账号清单-${new Date().toISOString().slice(0, 10)}.csv`, [["对象", "登录名", "初始密码"], ...issued.map((r) => [r.label, r.username, r.password])])}
+            onClick={() => {
+              downloadCsv(`账号清单-${new Date().toISOString().slice(0, 10)}.csv`, [["对象", "登录名", "初始密码"], ...issued.map((r) => [r.label, r.username, r.password])]);
+              setDownloaded(true);
+              toast.success("已下载账号清单");
+            }}
           >
             <Download /> 下载账号清单
           </Button>

@@ -83,9 +83,10 @@ export function CommentComposer({
   return (
     <div
       role="dialog"
+      data-dz-comment-composer
       aria-label={`新批注：${draft.label}`}
-      className="absolute z-40 w-[360px] rounded-xl border bg-popover p-3 shadow-xl"
-      style={pos ? { top: pos.top, left: pos.left } : { top: 12, right: 12 }}
+      className={pos ? "dz-animate-enter absolute z-40 w-[360px] max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-3 shadow-xl" : "dz-animate-enter sticky top-3 z-40 self-end w-[360px] max-w-full rounded-xl border bg-popover p-3 shadow-xl"}
+      style={pos ? { top: pos.top, left: pos.left } : undefined}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="mb-2 flex items-center gap-1.5 text-xs">
@@ -111,11 +112,11 @@ export function CommentComposer({
         <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Kbd>Ctrl+Enter</Kbd> 发送 · <Kbd>Esc</Kbd> 取消
         </span>
-        <Button size="sm" variant="outline" className="ml-auto" onClick={onClose}>
+        <Button size="sm" variant="outline" className="ml-auto" onClick={onClose} disabled={add.isPending}>
           取消
         </Button>
         <Button size="sm" disabled={!draft.text.trim() || add.isPending} onClick={send} style={{ background: "var(--dz-comment)", color: "white" }}>
-          发送
+          {add.isPending ? "发送中…" : "发送"}
         </Button>
       </div>
     </div>
@@ -136,7 +137,7 @@ export function AnchorMenu({ x, y, label, onComment, onClose }: { x: number; y: 
     };
   }, [onClose]);
   return (
-    <div role="menu" aria-label={label} className="fixed z-50 min-w-48 rounded-lg border bg-popover p-1 text-sm shadow-lg" style={{ top: y, left: x }} onPointerDown={(e) => e.stopPropagation()}>
+    <div role="menu" aria-label={label} className="dz-animate-pop fixed z-50 min-w-48 rounded-lg border bg-popover p-1 text-sm shadow-lg" style={{ top: y, left: x }} onPointerDown={(e) => e.stopPropagation()}>
       <button
         type="button"
         role="menuitem"
@@ -154,7 +155,7 @@ export function AnchorMenu({ x, y, label, onComment, onClose }: { x: number; y: 
 /** 圈选中: what is selected and the way to the composer. */
 export function LassoBar({ count, onWrite, onCancel }: { count: number; onWrite: () => void; onCancel: () => void }) {
   return (
-    <div className="sticky top-0 z-30 -mb-2 flex items-center gap-2 self-center rounded-full border bg-popover px-3 py-1 text-xs shadow-md" role="status">
+    <div className="dz-animate-enter sticky top-0 z-30 -mb-2 flex items-center gap-2 self-center rounded-full border bg-popover px-3 py-1 text-xs shadow-md" role="status">
       <LassoSelect className="size-3.5" style={{ color: "var(--dz-comment)" }} />
       {count ? `已圈选 ${count} 处` : "圈选：点表里或图里要一起批注的地方（再点一次取消）"}
       {count ? (
@@ -179,26 +180,46 @@ export function LassoOutlines({ groups, onOpen }: { groups: { id: number; no: nu
   useEffect(() => {
     const main = document.querySelector<HTMLElement>("[data-dingze-main]");
     if (!main) return;
+    if (!groups.length) {
+      setBoxes([]);
+      return;
+    }
+    let raf = 0;
     const measure = () => {
+      raf = 0;
       const next = groups.flatMap((g) => {
         const rects = g.anchors.map((a) => anchorElement(main, a)).filter((el): el is HTMLElement => !!el && el.offsetParent !== null).map((el) => placeIn(main, el));
         if (rects.length < 2) return [];
-        const top = Math.min(...rects.map((r) => r.top)) - 6;
-        const left = Math.min(...rects.map((r) => r.left)) - 6;
-        const bottom = Math.max(...rects.map((r) => r.top + r.height)) + 6;
-        const right = Math.max(...rects.map((r) => r.left + r.width)) + 6;
+        const top = Math.round(Math.min(...rects.map((r) => r.top)) - 6);
+        const left = Math.round(Math.min(...rects.map((r) => r.left)) - 6);
+        const bottom = Math.round(Math.max(...rects.map((r) => r.top + r.height)) + 6);
+        const right = Math.round(Math.max(...rects.map((r) => r.left + r.width)) + 6);
         return [{ id: g.id, no: g.no, top, left, width: right - left, height: bottom - top }];
       });
-      setBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      setBoxes((prev) =>
+        prev.length === next.length && prev.every((p, i) => p.id === next[i].id && p.top === next[i].top && p.left === next[i].left && p.width === next[i].width && p.height === next[i].height)
+          ? prev
+          : next,
+      );
+    };
+    const schedule = () => {
+      if (!raf) raf = window.requestAnimationFrame(measure);
     };
     measure();
-    const timer = window.setInterval(measure, 800);
-    window.addEventListener("resize", measure);
+    const ro = new ResizeObserver(schedule);
+    ro.observe(main);
+    if (main.firstElementChild) ro.observe(main.firstElementChild);
+    const mo = new MutationObserver(schedule);
+    mo.observe(main, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    main.addEventListener("scroll", schedule, { capture: true, passive: true });
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("resize", measure);
+      if (raf) window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", schedule);
+      main.removeEventListener("scroll", schedule, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return (
     <>
@@ -206,12 +227,12 @@ export function LassoOutlines({ groups, onOpen }: { groups: { id: number; no: nu
         <div
           key={b.id}
           aria-hidden
-          className="pointer-events-none absolute z-[5] rounded-xl border-2 border-dashed"
-          style={{ top: b.top, left: b.left, width: b.width, height: b.height, borderColor: "var(--dz-comment)", background: "color-mix(in oklab, var(--dz-comment) 5%, transparent)" }}
+          className="pointer-events-none absolute top-0 left-0 z-[5] rounded-xl border-2 border-dashed"
+          style={{ transform: `translate3d(${b.left}px, ${b.top}px, 0)`, width: b.width, height: b.height, borderColor: "var(--dz-comment)", background: "color-mix(in oklab, var(--dz-comment) 5%, transparent)" }}
         >
           <button
             type="button"
-            className="pointer-events-auto absolute -top-3 -right-3 flex size-6 items-center justify-center rounded-full rounded-bl-none text-[11px] font-bold text-white shadow"
+            className="pointer-events-auto absolute -top-3 -right-3 flex size-6 items-center justify-center rounded-full rounded-bl-none text-[11px] font-bold text-white shadow transition-[scale] duration-(--duration-fast) ease-(--ease-snappy) hover:scale-110 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
             style={{ background: "var(--dz-comment)" }}
             onClick={() => onOpen(b.id)}
             aria-label={`圈选批注 ${b.no}`}

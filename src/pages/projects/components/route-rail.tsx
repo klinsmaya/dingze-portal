@@ -21,8 +21,8 @@ import { Link } from "react-router";
 import { STAGES, type StageKey, getArtifactDef } from "@dingze/shared";
 
 import { type Route, type RouteStep, routePath } from "@/lib/dingze/route";
+import { SmoothCollapse } from "@/components/dingze/motion";
 import { cn } from "@/lib/utils";
-
 const STATE_DOT: Record<RouteStep["state"], string> = {
   locked: "text-muted-foreground",
   todo: "text-muted-foreground",
@@ -94,7 +94,7 @@ function StageBar({ current, stages, onGate }: { current: StageKey; stages: Rail
           </>
         );
         const cls = cn(
-          "flex h-7 items-center justify-center gap-0.5 text-[12px]",
+          "flex h-7 items-center justify-center gap-0.5 text-[12px] transition-colors duration-(--duration-fast) ease-(--ease-snappy)",
           i > 0 ? "pl-2.5 pr-2" : "pl-1.5 pr-2.5",
           now ? "bg-brand font-semibold text-brand-foreground" : st.open ? "bg-muted text-foreground hover:bg-muted/70" : "bg-muted/50 text-muted-foreground",
         );
@@ -139,14 +139,16 @@ function FootSection({ open, onToggle, icon, title, extra, children }: { open: b
   return (
     <div className="shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
       <div className="flex items-center gap-1">
-        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 items-center gap-1 hover:text-foreground">
-          <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 items-center gap-1 transition-colors duration-(--duration-fast) hover:text-foreground">
+          <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-(--duration-normal) ease-(--ease-out)", open && "rotate-90")} />
           {icon}
           <span className="truncate">{title}</span>
         </button>
         {extra}
       </div>
-      {open ? <div className="mt-1 pl-4">{children}</div> : null}
+      <SmoothCollapse open={open}>
+        <div className="mt-1 pl-4">{children}</div>
+      </SmoothCollapse>
     </div>
   );
 }
@@ -197,7 +199,7 @@ export function RouteRail({
   if (collapsed) {
     return (
       <nav aria-label="项目路线（收起）" className="flex h-full flex-col items-center gap-2 py-3">
-        <button type="button" onClick={onToggle} aria-label="展开项目路线" className="flex size-9 items-center justify-center rounded-md border hover:bg-muted">
+        <button type="button" onClick={onToggle} aria-label="展开项目路线" className="flex size-9 items-center justify-center rounded-md border transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted active:scale-95">
           <ChevronsRight className="size-4" />
         </button>
         <div className="h-px w-8 bg-border" />
@@ -212,7 +214,7 @@ export function RouteRail({
                   title={`${s.label}${blocks(s) ? " · 必做，还没定版" : s.badge ? ` · ${s.badge}` : ""}`}
                   aria-label={blocks(s) ? `${s.label}（必做，还没定版）` : s.label}
                   aria-current={s.current ? "step" : undefined}
-                  className={cn("flex size-8 items-center justify-center rounded-md hover:bg-background", s.current && "bg-brand text-brand-foreground hover:bg-brand", blocks(s) && "dz-gate-todo")}
+                  className={cn("flex size-8 items-center justify-center rounded-md transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-background active:scale-95", s.current && "bg-brand text-brand-foreground hover:bg-brand", blocks(s) && "dz-gate-todo")}
                 >
                   <StepIcon step={s} className={s.current ? "text-brand-foreground" : undefined} />
                 </Link>
@@ -232,7 +234,7 @@ export function RouteRail({
             <div className="min-w-0 flex-1 font-heading text-[15px] font-bold leading-snug">
               第 {STAGES.findIndex((x) => x.key === route.stage) + 2} 步 · {route.stageName}
             </div>
-            <button type="button" onClick={onToggle} aria-label="收起项目路线" title="收起（窄屏时自动收起）" className="flex size-6 shrink-0 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted">
+            <button type="button" onClick={onToggle} aria-label="收起项目路线" title="收起（窄屏时自动收起）" className="flex size-6 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted active:scale-95">
               <ChevronsLeft className="size-3.5" />
             </button>
           </div>
@@ -244,7 +246,10 @@ export function RouteRail({
                 {stats.review ? ` · ${stats.review} 张待复核` : ""}
               </div>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${route.stageName}定版进度`} aria-valuenow={stage.locked} aria-valuemax={stage.gateTotal}>
-                <div className="h-full rounded-full bg-brand" style={{ width: `${stage.gateTotal ? (stage.locked / stage.gateTotal) * 100 : 0}%` }} />
+                <div
+                  className="h-full origin-left rounded-full bg-brand transition-transform duration-(--duration-slow) ease-(--ease-out)"
+                  style={{ transform: `scaleX(${stage.gateTotal ? stage.locked / stage.gateTotal : 0})` }}
+                />
               </div>
             </>
           ) : null}
@@ -262,12 +267,12 @@ export function RouteRail({
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setClosed({ ...closed, [task.label]: expanded })}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] font-semibold hover:bg-muted"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] font-semibold transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted"
               >
                 <span className="min-w-0 flex-1 leading-snug">{task.label}</span>
-                {task.locked ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="待解锁" /> : <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !expanded && "-rotate-90")} />}
+                {task.locked ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="待解锁" /> : <ChevronDown className={cn("size-3.5 shrink-0 transition-transform duration-(--duration-normal) ease-(--ease-out)", !expanded && "-rotate-90")} />}
               </button>
-              {expanded ? (
+              <SmoothCollapse open={expanded}>
                 <ol className="flex flex-col gap-0.5 pb-1.5">
                   {task.steps.map((s) => (
                     <li key={s.key}>
@@ -276,7 +281,7 @@ export function RouteRail({
                         aria-current={s.current ? "step" : undefined}
                         title={s.state === "locked" ? s.waiting : s.label}
                         className={cn(
-                          "flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted",
+                          "flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted",
                           s.current && "bg-primary/8 font-semibold shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/10",
                           s.method && "py-1 pl-6 text-muted-foreground",
                           blocks(s) && "dz-gate-todo",
@@ -329,7 +334,7 @@ export function RouteRail({
                     </li>
                   ))}
                 </ol>
-              ) : null}
+              </SmoothCollapse>
             </section>
           );
         })}

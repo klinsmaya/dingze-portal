@@ -1,5 +1,5 @@
-import { Lock, LockOpen, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { Loader2, Lock, LockOpen, Undo2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ArtifactDetail, ProjectSummary } from "@/lib/dingze/api";
 import { errorMessage } from "@/lib/dingze/errors";
+import { useRetainedValue } from "@/lib/dingze/motion";
 import { importantToast } from "@/lib/dingze/toasts";
 import { useRecordDissent, useTransitionArtifact } from "@/lib/dingze/queries";
 
@@ -79,22 +80,29 @@ type Props = {
   detail: ArtifactDetail;
   actor: Actor;
   dirty: boolean;
+  saving?: boolean;
+  /** Auto-saves the live draft before executing a workflow transition that requires a clean draft. */
+  onEnsureSaved?: () => Promise<boolean>;
   blocking: number;
+  /** Called when the user clicks a transition blocked by validation errors so we jump straight to the first error. */
+  onLocateBlocking?: () => void;
   /** Validation suggestions still open (自查复核 asks about each). */
   warnings?: string[];
   /** Unresolved comment threads, shown before 确认定版. */
   openComments?: number;
 };
 
-export function ArtifactActions({ project, code, title, detail, actor, dirty, blocking, warnings = [], openComments = 0 }: Props) {
+export function ArtifactActions({ project, code, title, detail, actor, dirty, saving = false, onEnsureSaved, blocking, onLocateBlocking, warnings = [], openComments = 0 }: Props) {
   const { overview } = useProjectContext();
   const navigate = useNavigate();
   const [selfReviewing, setSelfReviewing] = useState(false);
   const status = detail.artifact?.status ?? "not_started";
   const transition = useTransitionArtifact(project, code);
+  const [savingBeforeRun, setSavingBeforeRun] = useState(false);
   const [reasonFor, setReasonFor] = useState<ActionSpec | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [introFor, setIntroFor] = useState<ActionSpec | null>(null);
+  const busy = transition.isPending || savingBeforeRun || saving;
 
   const plan = flowPlan(status, actor);
   const specOf = (action: FlowAction): ActionSpec => {
@@ -142,15 +150,29 @@ export function ArtifactActions({ project, code, title, detail, actor, dirty, bl
       }
     );
 
+  const needsCleanDraft = (spec: ActionSpec) =>
+    spec.action === "stepDone" || spec.action === "approve" || spec.action === "selfReview" || spec.action === "confirm" || spec.action === "forceLock";
+  const blockingReasonOf = (spec: ActionSpec) =>
+    blocking > 0 && needsCleanDraft(spec) && validationApplies(spec.action, !!detail.artifact?.exception)
+      ? `还差 ${blocking} 处必须改`
+      : undefined;
   const disabledReasonOf = (spec: ActionSpec) => {
-    const needsCleanDraft = spec.action === "stepDone" || spec.action === "approve" || spec.action === "selfReview" || spec.action === "confirm" || spec.action === "forceLock";
-    return dirty && needsCleanDraft
-      ? "请先保存修改"
-      : blocking > 0 && needsCleanDraft && validationApplies(spec.action, !!detail.artifact?.exception)
-        ? `还差 ${blocking} 处必须改`
-        : undefined;
+    if (dirty && needsCleanDraft(spec) && !onEnsureSaved) return "请先保存修改";
+    return blockingReasonOf(spec);
   };
-  const trigger = (spec: ActionSpec) => {
+  const trigger = async (spec: ActionSpec) => {
+    const blockReason = blockingReasonOf(spec);
+    if (blockReason && onLocateBlocking) {
+      toast.info(`${blockReason}，已为你定位到校验问题`);
+      onLocateBlocking();
+      return;
+    }
+    if (dirty && needsCleanDraft(spec) && onEnsureSaved) {
+      setSavingBeforeRun(true);
+      const ok = await onEnsureSaved();
+      setSavingBeforeRun(false);
+      if (!ok) return;
+    }
     if (spec.action === "selfReview") setSelfReviewing(true);
     else if (spec.reason) setReasonFor(spec);
     else if (spec.action === "confirm") setConfirming(true);
@@ -165,18 +187,24 @@ export function ArtifactActions({ project, code, title, detail, actor, dirty, bl
     <div className="flex items-center gap-1.5">
       {rest.map((spec) => {
         const reason = disabledReasonOf(spec);
+        const clickableBlocked = !!blockingReasonOf(spec) && !!onLocateBlocking && !(dirty && needsCleanDraft(spec) && !onEnsureSaved);
         return (
-          <span key={spec.action} title={reason ?? whoCan(spec.action, actor)}>
-            <Button variant="ghost" size="sm" disabled={transition.isPending || !!reason} onClick={() => trigger(spec)}>
+          <span key={spec.action} title={reason ? `${reason}${clickableBlocked ? "（点击定位）" : ""}` : whoCan(spec.action, actor)}>
+            <Button variant="ghost" size="sm" disabled={busy || (!!reason && !clickableBlocked)} onClick={() => void trigger(spec)}>
               {spec.label}
             </Button>
           </span>
         );
       })}
       {primary ? (
-        <span title={primaryReason ?? who} className="flex items-center gap-1.5">
-          <Button disabled={transition.isPending || !!primaryReason} onClick={() => trigger(primary)} size="sm">
-            {primary.label}
+        <span title={primaryReason ? `${primaryReason}${blockingReasonOf(primary) && onLocateBlocking ? "（点击定位）" : ""}` : who} className="flex items-center gap-1.5">
+          <Button
+            disabled={busy || (!!primaryReason && !(blockingReasonOf(primary) && onLocateBlocking))}
+            onClick={() => void trigger(primary)}
+            size="sm"
+          >
+            {busy ? <Loader2 className="animate-spin" /> : null}
+            {savingBeforeRun || saving ? "保存中…" : transition.isPending ? "处理中…" : primary.label}
           </Button>
         </span>
       ) : plan.waiting ? (
@@ -193,7 +221,8 @@ export function ArtifactActions({ project, code, title, detail, actor, dirty, bl
 
       <FlowIntroDialog
         open={!!introFor}
-        pending={transition.isPending}
+        service={actor.service}
+        pending={busy}
         onClose={() => setIntroFor(null)}
         onContinue={() => {
           markFlowIntroSeen();
@@ -246,15 +275,23 @@ function markFlowIntroSeen() {
   }
 }
 
-const FLOW = [
+const GUIDED_FLOW = [
   ["本步完成", "你这边填完了。表格仍可修改，下一步把它提交给顾问。"],
   ["顾问复核", "顾问看过后，要么通过，要么写明原因退回给你改。"],
   ["企业定版", "顾问通过后，由企业项目负责人确认定版。"],
   ["锁定", "定版后只读，作为后面各表的依据；要改由企业项目负责人或咨询师解锁重开（写原因，咨询师会收到通知）。"],
 ] as const;
 
+const SELF_FLOW = [
+  ["本步完成", "你这边填完了。表格仍可修改，下一步由企业项目负责人对照门禁自查。"],
+  ["自查复核", "逐条核对书中定版门禁与常见误区，全部确认后进入待定版。"],
+  ["企业定版", "企业项目负责人确认定版，正式作为下游各表的依据。"],
+  ["锁定", "定版后只读；后续需要调整时，由企业项目负责人解锁重开并说明原因。"],
+] as const;
+
 /** First “本步完成”: explain what happens after it, once per browser (usability #7). */
-function FlowIntroDialog({ open, pending, onClose, onContinue }: { open: boolean; pending: boolean; onClose: () => void; onContinue: () => void }) {
+function FlowIntroDialog({ open, service, pending, onClose, onContinue }: { open: boolean; service: Actor["service"]; pending: boolean; onClose: () => void; onContinue: () => void }) {
+  const steps = service === "self" ? SELF_FLOW : GUIDED_FLOW;
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-md">
@@ -263,7 +300,7 @@ function FlowIntroDialog({ open, pending, onClose, onContinue }: { open: boolean
           <DialogDescription>每张表都走这四步，你随时能在表头看到它走到哪了。</DialogDescription>
         </DialogHeader>
         <ol className="flex flex-col gap-2.5">
-          {FLOW.map(([name, text], i) => (
+          {steps.map(([name, text], i) => (
             <li key={name} className="flex gap-3 text-sm">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-foreground">{i + 1}</span>
               <span>
@@ -274,18 +311,18 @@ function FlowIntroDialog({ open, pending, onClose, onContinue }: { open: boolean
           ))}
         </ol>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
             再改改
           </Button>
           <Button disabled={pending} onClick={onContinue}>
-            知道了，本步完成
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {pending ? "提交中…" : "知道了，本步完成"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
 function ReasonDialog({
   spec,
   pending,
@@ -303,18 +340,36 @@ function ReasonDialog({
   impact: ImpactRow[];
 }) {
   const [reason, setReason] = useState("");
+  const shown = useRetainedValue(spec);
+  useEffect(() => {
+    if (spec) setReason("");
+  }, [spec]);
+  const submit = () => {
+    if (spec && reason.trim() && !pending) onSubmit(spec, reason.trim());
+  };
   return (
-    <Dialog open={!!spec} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={!!spec} onOpenChange={(open) => (!open && !pending ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{spec?.reason?.title}</DialogTitle>
-          <DialogDescription>{spec?.reason?.description}</DialogDescription>
+          <DialogTitle>{shown?.reason?.title}</DialogTitle>
+          <DialogDescription>{shown?.reason?.description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="transition-reason">原因（必填，随审计记录保存）</Label>
-          <Textarea id="transition-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea
+            id="transition-reason"
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
         </div>
-        {spec?.action === "reopen" ? (
+        {shown?.action === "reopen" ? (
           <div className="flex flex-col gap-1.5">
             <div className="text-xs font-semibold">影响清单：重开并重新定版后，这些表要核对</div>
             <div className="max-h-48 overflow-y-auto">
@@ -323,9 +378,10 @@ function ReasonDialog({
           </div>
         ) : null}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>取消</Button>
-          <Button disabled={!reason.trim() || pending} onClick={() => spec && onSubmit(spec, reason.trim())}>
-            {spec?.label}
+          <Button variant="outline" onClick={onClose} disabled={pending}>取消</Button>
+          <Button disabled={!reason.trim() || pending} onClick={submit}>
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {pending ? "处理中…" : shown?.label}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -360,12 +416,15 @@ function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const [acknowledged, setAcknowledged] = useState(false);
+  useEffect(() => {
+    if (!open) setAcknowledged(false);
+  }, [open]);
   const rev = detail.artifact?.currentRev;
   const current = detail.artifact?.currentVersion?.payload;
   const locked = detail.artifact?.lockedVersion;
   const summary = open ? confirmSummary(code, current, locked ? { rev: locked.rev, payload: locked.payload } : null, pathNamer(current)) : null;
   return (
-    <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog open={open} onOpenChange={(next) => (!next && !pending ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-brand">确认并定版《{title}》</DialogTitle>
@@ -405,9 +464,10 @@ function ConfirmDialog({
           <span>我代表企业确认此版本，并知晓定版后修改需要解锁重开</span>
         </label>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>取消</Button>
+          <Button variant="outline" onClick={onClose} disabled={pending}>取消</Button>
           <Button disabled={!acknowledged || pending} onClick={onConfirm} className="bg-brand text-brand-foreground hover:bg-brand/90">
-            确认定版
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {pending ? "定版中…" : "确认定版"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -544,11 +604,12 @@ function SelfReviewDialog({
           </Button>
           <span className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">{missing.length ? `还有 ${missing.length} 条未处理` : "都处理完了"}</span>
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="outline" onClick={onClose} disabled={pending}>
               取消
             </Button>
             <Button disabled={pending || missing.length > 0} onClick={() => onSubmit(list)}>
-              完成自查，进入待定版
+              {pending ? <Loader2 className="animate-spin" /> : null}
+              {pending ? "提交中…" : "完成自查，进入待定版"}
             </Button>
           </span>
         </DialogFooter>

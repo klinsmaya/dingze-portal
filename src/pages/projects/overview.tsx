@@ -48,8 +48,7 @@ export default function ProjectOverviewPage() {
   // 一页只有一个实心主按钮：第一张卡实心，其余灰底。
   const primaryIndex = inviteFirst ? 0 : materialsFirst ? 1 : 2;
   const cardClass = (index: number, quiet = false) =>
-    cn("flex flex-wrap items-center gap-3 rounded-xl px-5 py-4", index === primaryIndex && !quiet ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-foreground hover:bg-muted/80");
-  // 首次进项目弹操作指引（本机记住）。只给企业侧的新项目：还没开始填表、不是咨询方。
+    cn("group/cta flex flex-wrap items-center gap-3 rounded-xl px-5 py-4 transition-[background-color,scale,box-shadow] duration-(--duration-fast) ease-(--ease-snappy) active:scale-[0.99]", index === primaryIndex && !quiet ? "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90" : "bg-muted text-foreground hover:bg-muted/80");
   const [guideSeen, setGuideSeen] = useFirstRunGuide();
   const [guideOpen, setGuideOpen] = useState(false);
   const freshProject = !artifacts.some((a) => a.status !== "not_started");
@@ -106,7 +105,7 @@ export default function ProjectOverviewPage() {
               <span className="block text-xs opacity-80">先做</span>
               <span className="block text-lg font-bold">添加项目成员</span>
             </span>
-            <ArrowRight className="size-5 shrink-0" />
+            <ArrowRight className="size-5 shrink-0 transition-transform duration-(--duration-fast) ease-(--ease-snappy) group-hover/cta:translate-x-0.5" />
           </button>
         ) : null}
         {materialsFirst ? (
@@ -115,7 +114,7 @@ export default function ProjectOverviewPage() {
               <span className="block text-xs opacity-80">{inviteFirst ? "然后" : "先做"}</span>
               <span className="block text-lg font-bold">上传资料</span>
             </span>
-            <ArrowRight className="size-5 shrink-0" />
+            <ArrowRight className="size-5 shrink-0 transition-transform duration-(--duration-fast) ease-(--ease-snappy) group-hover/cta:translate-x-0.5" />
           </Link>
         ) : null}
         <Link to={nextActionPath(project.id, next)} className={cardClass(2, next.kind === "waiting" || next.kind === "view")}>
@@ -123,11 +122,11 @@ export default function ProjectOverviewPage() {
             <span className="block text-xs opacity-80">{next.kind === "waiting" ? "现在在等" : inviteFirst || materialsFirst ? "或者直接开始" : "下一步"}</span>
             <span className="block text-lg font-bold">{next.label}</span>
           </span>
-          <ArrowRight className="size-5 shrink-0" />
+          <ArrowRight className="size-5 shrink-0 transition-transform duration-(--duration-fast) ease-(--ease-snappy) group-hover/cta:translate-x-0.5" />
         </Link>
       </section>
 
-      {employee ? null : <StartupCard projectId={project.id} />}
+      {employee ? null : <StartupCard projectId={project.id} onOpenMembers={manageMembers ? () => setMembersOpen(true) : undefined} />}
 
       <section aria-label="三阶段进度" className="grid gap-4 lg:grid-cols-3">
         {stages.map((stage) => (
@@ -150,7 +149,7 @@ export default function ProjectOverviewPage() {
                     <li key={def.code}>
                       <Link
                         to={workspacePath(project.id, def.code)}
-                        className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted"
+                        className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted"
                       >
                         <StatusDot status={status} />
                         <span className="min-w-0 flex-1 truncate" title={`${def.specId} ${def.name}`}>
@@ -186,11 +185,13 @@ const START_LINKS: Record<StartupItem["key"], { href: (id: number) => string; la
  * 项目启动: 组织与职责、资料与画像、团队与角色 — the same three for 训练营 and 企业内训. Shown open
  * until all three are in place, then folded to one line.
  */
-function StartupCard({ projectId }: { projectId: number }) {
+function StartupCard({ projectId, onOpenMembers }: { projectId: number; onOpenMembers?: () => void }) {
   const { project, overview } = useProjectContext();
   const materials = useMaterials(project);
   const profile = useProfile(project);
-  if (materials.isLoading || profile.isLoading) return null;
+  if (materials.isLoading || profile.isLoading) {
+    return <div className="h-11 animate-pulse rounded-xl border bg-card/60 motion-reduce:animate-none" aria-hidden />;
+  }
   const items = startupChecklist({ orgUnits: overview.orgUnits ?? [], team: overview.team ?? [], materialCount: materials.data?.length ?? 0, profileItems: profile.data?.items ?? [] });
   const done = items.filter((i) => i.state === "done").length;
   if (done === items.length) {
@@ -238,7 +239,22 @@ function StartupCard({ projectId }: { projectId: number }) {
                 </Link>
               ) : item.key === "team" && item.state !== "done" ? (
                 <span className="mt-auto text-xs text-muted-foreground">
-                  叫同事一起做：企业管理员在<Link to="/enterprise/invites" className="text-primary hover:underline">成员管理 › 邀请注册</Link>发一个邀请码，同事凭码注册就进项目；已有账号的同事，在上面的“成员”里直接加。
+                  {overview.memberTier === "entAdmin" ? (
+                    <>
+                      叫同事一起做：在<Link to="/enterprise/invites" className="text-primary hover:underline">成员管理 › 邀请注册</Link>发邀请码；已有账号的同事，
+                      {onOpenMembers ? (
+                        <button type="button" onClick={onOpenMembers} className="text-primary hover:underline">点这里直接加</button>
+                      ) : "在上面的“成员”里直接加"}。
+                    </>
+                  ) : onOpenMembers ? (
+                    <>
+                      叫同事一起做：
+                      <button type="button" onClick={onOpenMembers} className="text-primary hover:underline">打开项目成员</button>
+                      直接把已有账号的同事加进项目；新同事可由企业管理员发邀请码。
+                    </>
+                  ) : (
+                    "由企业管理员或企业项目负责人添加项目成员。"
+                  )}
                 </span>
               ) : null}
             </li>
@@ -273,9 +289,9 @@ function FlowStrip({ projectId, steps, artifacts }: { projectId: number; steps: 
             title={gateOf(step) ? `前面还有 ${gateOf(step)!.codes.length} 张必做表没定版，点一下去看` : undefined}
             aria-current={step.state === "current" ? "step" : undefined}
             className={cn(
-              "flex h-full flex-col gap-1 rounded-xl border bg-card p-3 hover:border-primary",
+              "flex h-full flex-col gap-1 rounded-xl border bg-card p-3 transition-[border-color,box-shadow,scale,opacity] duration-(--duration-fast) ease-(--ease-snappy) hover:border-primary active:scale-[0.985]",
               step.state === "current" && "border-primary ring-3 ring-accent",
-              step.state === "locked" && "opacity-60",
+              step.state === "locked" && "opacity-60 hover:opacity-85",
             )}
           >
             <span className="flex items-center gap-2">

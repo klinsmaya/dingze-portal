@@ -1,6 +1,6 @@
 import { INVITE_DEFAULT_AUTO_APPROVE, INVITE_DEFAULT_DAYS, PROJECT_ROLE_LABELS } from "@dingze/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Plus, Ticket, X } from "lucide-react";
+import { Check, Loader2, Plus, Ticket, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { CopyIconSwap, ErrorAlert } from "@/components/dingze/motion";
+import { ConfirmAction } from "./confirm-action";
 import { errorMessage } from "@/lib/dingze/errors";
+import { useCopyFeedback, useRetainedValue } from "@/lib/dingze/motion";
 import { type Invite, type InviteInput, type Registration, inviteApi, inviteLink } from "@/lib/dingze/invite-api";
 import type { EnterpriseDetail } from "@/lib/dingze/ops-api";
 import { opsKeys } from "@/lib/dingze/ops-queries";
@@ -61,22 +64,21 @@ export function InvitesTab({ detail }: { detail: EnterpriseDetail }) {
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<Registration | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const { isCopied, copy: copyClipboard } = useCopyFeedback();
 
   if (data.isLoading) return <Skeleton className="h-48 rounded-xl" />;
-  if (data.error) return <p className="text-sm text-destructive">{errorMessage(data.error)}</p>;
+  if (data.error) return <ErrorAlert description={errorMessage(data.error)} retrying={data.isFetching} onRetry={() => void data.refetch()} />;
   const invites = data.data?.invites ?? [];
   const registrations = data.data?.registrations ?? [];
   const pending = registrations.filter((r) => r.status === "pending");
   const reviewed = registrations.filter((r) => r.status !== "pending");
+  const hasManualInvite = invites.some((i) => !i.autoApprove);
   const inviteOf = (r: Registration) => invites.find((i) => i.id === r.inviteId);
 
   const copy = async (i: Invite) => {
-    try {
-      await navigator.clipboard.writeText(`邀请你加入「${detail.enterprise.shortName}」：${inviteLink(i.code)}\n邀请码：${i.code}`);
-      toast.success("已复制邀请链接和邀请码");
-    } catch {
-      toast.error("复制失败，请手动复制邀请码");
-    }
+    const ok = await copyClipboard(`邀请你加入「${detail.enterprise.shortName}」：${inviteLink(i.code)}\n邀请码：${i.code}`, String(i.id));
+    if (ok) toast.success("已复制邀请链接和邀请码");
+    else toast.error("复制失败，请手动复制邀请码");
   };
   const approve = (r: Registration) =>
     review.mutate(
@@ -86,6 +88,7 @@ export function InvitesTab({ detail }: { detail: EnterpriseDetail }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {pending.length > 0 || hasManualInvite ? (
       <section className="flex flex-col gap-2">
         <h2 className="font-heading text-base font-semibold">待审核的申请 {pending.length ? <Badge>{pending.length}</Badge> : null}</h2>
         {pending.length === 0 ? (
@@ -133,6 +136,7 @@ export function InvitesTab({ detail }: { detail: EnterpriseDetail }) {
           </div>
         )}
       </section>
+      ) : null}
 
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -175,23 +179,46 @@ export function InvitesTab({ detail }: { detail: EnterpriseDetail }) {
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {i.status === "active" ? (
-                          <Button size="sm" variant="outline" onClick={() => copy(i)} aria-label={`复制邀请链接 ${i.code}`}>
-                            <Copy /> 复制链接
+                          <Button size="sm" variant="outline" onClick={() => void copy(i)} aria-label={`复制邀请链接 ${i.code}`}>
+                            <CopyIconSwap copied={isCopied(String(i.id))} /> {isCopied(String(i.id)) ? "已复制" : "复制链接"}
                           </Button>
                         ) : null}{" "}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={save.isPending}
-                          onClick={() =>
-                            save.mutate(
-                              { enterpriseId, id: i.id, projectId: i.projectId, orgUnitId: i.orgUnitId, maxUses: i.maxUses, expiresAt: i.expiresAt, note: i.note ?? undefined, autoApprove: i.autoApprove, status: i.status === "active" ? "disabled" : "active" },
-                              { onSuccess: () => toast.success(i.status === "active" ? "已停用，这个码不能再用来申请" : "已重新启用"), onError: (e) => toast.error(errorMessage(e)) },
-                            )
-                          }
-                        >
-                          {i.status === "active" ? "停用" : "启用"}
-                        </Button>
+                        {i.status === "active" ? (
+                          <ConfirmAction
+                            trigger={
+                              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={save.isPending}>
+                                停用
+                              </Button>
+                            }
+                            title={`停用邀请码 ${i.code}？`}
+                            description="停用后其他人不能再用这个邀请码注册，随时可以重新启用。"
+                            confirmLabel="停用"
+                            destructive
+                            onConfirm={() =>
+                              save
+                                .mutateAsync({ enterpriseId, id: i.id, projectId: i.projectId, orgUnitId: i.orgUnitId, maxUses: i.maxUses, expiresAt: i.expiresAt, note: i.note ?? undefined, autoApprove: i.autoApprove, status: "disabled" })
+                                .then(() => toast.success("已停用，这个码不能再用来申请"))
+                                .catch((e) => {
+                                  toast.error(errorMessage(e));
+                                  throw e;
+                                })
+                            }
+                          />
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={save.isPending}
+                            onClick={() =>
+                              save.mutate(
+                                { enterpriseId, id: i.id, projectId: i.projectId, orgUnitId: i.orgUnitId, maxUses: i.maxUses, expiresAt: i.expiresAt, note: i.note ?? undefined, autoApprove: i.autoApprove, status: "active" },
+                                { onSuccess: () => toast.success("已重新启用"), onError: (e) => toast.error(errorMessage(e)) },
+                              )
+                            }
+                          >
+                            启用
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -218,9 +245,9 @@ export function InvitesTab({ detail }: { detail: EnterpriseDetail }) {
               </li>
             ))}
           </ul>
-          {reviewed.length > 5 && !showAll ? (
-            <Button size="sm" variant="ghost" className="self-start" onClick={() => setShowAll(true)}>
-              显示全部 {reviewed.length} 条
+          {reviewed.length > 5 ? (
+            <Button size="sm" variant="ghost" className="self-start" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? "收起审核记录" : `显示全部 ${reviewed.length} 条`}
             </Button>
           ) : null}
         </section>
@@ -343,11 +370,12 @@ function InviteDialog({
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               取消
             </Button>
             <Button type="submit" disabled={busy}>
-              生成邀请码
+              {busy ? <Loader2 className="animate-spin" /> : null}
+              {busy ? "生成中…" : "生成邀请码"}
             </Button>
           </DialogFooter>
         </form>
@@ -358,11 +386,15 @@ function InviteDialog({
 
 function RejectDialog({ registration, pending, onClose, onReject }: { registration: Registration | null; pending: boolean; onClose: () => void; onReject: (reason: string) => void }) {
   const [reason, setReason] = useState("");
+  const shown = useRetainedValue(registration);
+  const submit = () => {
+    if (reason.trim() && !pending) onReject(reason.trim());
+  };
   return (
     <Dialog
       open={!!registration}
       onOpenChange={(o) => {
-        if (!o) {
+        if (!o && !pending) {
           setReason("");
           onClose();
         }
@@ -370,16 +402,29 @@ function RejectDialog({ registration, pending, onClose, onReject }: { registrati
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>不通过：{registration?.nickname}</DialogTitle>
+          <DialogTitle>不通过：{shown?.nickname}</DialogTitle>
           <DialogDescription>原因会记入审核记录；申请人登录时会看到“没有通过审核”。</DialogDescription>
         </DialogHeader>
-        <Textarea aria-label="不通过的原因" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：不是本企业员工" autoFocus />
+        <Textarea
+          aria-label="不通过的原因"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="例如：不是本企业员工"
+          autoFocus
+        />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
             取消
           </Button>
-          <Button variant="destructive" disabled={!reason.trim() || pending} onClick={() => onReject(reason.trim())}>
-            不通过
+          <Button variant="destructive" disabled={!reason.trim() || pending} onClick={submit}>
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {pending ? "提交中…" : "不通过"}
           </Button>
         </DialogFooter>
       </DialogContent>

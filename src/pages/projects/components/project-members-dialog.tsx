@@ -3,6 +3,7 @@ import { TriangleAlert, UserMinus } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,10 +11,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorMessage } from "@/lib/dingze/errors";
+import { useRetainedValue } from "@/lib/dingze/motion";
 import { type ProjectMembers, opsApi } from "@/lib/dingze/ops-api";
 import { useOpsMutation, useProjectMembers } from "@/lib/dingze/ops-queries";
 import { memberWarnings } from "@/lib/dingze/project-members";
-
 import { ConfirmAction } from "../../ops/components/confirm-action";
 
 const TIER_NOTES = {
@@ -29,19 +30,21 @@ const ENTERPRISE_ROLES: ProjectRole[] = ["ent_lead", "member"];
  * 每一处改动马上生效，不用再点保存。运营的「项目与分派」和项目总览用的是同一个弹窗。
  */
 export function ProjectMembersDialog({ projectId, onClose }: { projectId: number | null; onClose: () => void }) {
+  const open = !!projectId;
   const query = useProjectMembers(projectId ?? undefined);
   const data = projectId ? query.data : undefined;
+  const shown = useRetainedValue(data, open);
   return (
     <Dialog open={!!projectId} onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>项目成员{data ? ` · ${data.projectName}` : ""}</DialogTitle>
-          {data?.tier ? <DialogDescription>{TIER_NOTES[data.tier]}</DialogDescription> : null}
+          <DialogTitle>项目成员{shown ? ` · ${shown.projectName}` : ""}</DialogTitle>
+          {shown?.tier ? <DialogDescription>{TIER_NOTES[shown.tier]}</DialogDescription> : null}
         </DialogHeader>
         {query.error ? (
-          <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
-        ) : data ? (
-          <MembersBody data={data} />
+          <ErrorAlert description={errorMessage(query.error)} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+        ) : shown ? (
+          <MembersBody data={shown} />
         ) : (
           <Skeleton className="h-48 rounded-lg" />
         )}

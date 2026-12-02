@@ -1,7 +1,8 @@
+import { scrollIntoViewSmooth } from "./motion";
+
 // Scroll to the row or field an issue / comment points at. Editors mark rows and fields with
 // `data-anchor`; an anchor such as `battlefields.b1.mustWin` or `sheet1.O2` falls back to its
 // shorter prefixes and then to its single segments (row ids), so the closest row is found.
-
 export function anchorCandidates(anchor: string | null | undefined): string[] {
   // 整表批注、整表问题没有锚点。
   if (!anchor) return [];
@@ -37,11 +38,11 @@ export function locateAnchor(anchor: string, root: ParentNode = document): boole
       }
     }
     const show = () => {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      scrollIntoViewSmooth(el, { block: "center" });
       el.classList.remove(FLASH);
       void el.offsetWidth;
       el.classList.add(FLASH);
-      window.setTimeout(() => el.classList.remove(FLASH), 1800);
+      window.setTimeout(() => el.classList.remove(FLASH), 1650);
       const field = el.matches("input, textarea, select") ? el : el.querySelector<HTMLElement>("input:not([readonly]), textarea:not([readonly]), select:not([disabled])");
       field?.focus({ preventScroll: true });
     };

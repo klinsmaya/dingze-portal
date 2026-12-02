@@ -22,7 +22,6 @@ import {
 
 import { useAIPageElementHandle } from "@/extensions/nocobase-ai/components";
 import { AIPageContextScope, defineAIFrontendTool } from "@/extensions/nocobase-ai/providers";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +40,9 @@ import { opsApi } from "@/lib/dingze/ops-api";
 import { formatTime } from "@/lib/dingze/records";
 import { stageEntryCode, workspacePath } from "@/lib/dingze/progress";
 import { cn } from "@/lib/utils";
+import { ErrorAlert } from "@/components/dingze/motion";
+import { useConfirm } from "@/components/dingze/confirm";
+import { scrollIntoViewSmooth } from "@/lib/dingze/motion";
 import { ConfirmAction } from "@/pages/ops/components/confirm-action";
 
 import { OrgUnitsEditor } from "../ops/components/org-units-tab";
@@ -57,31 +59,43 @@ const STATUS_TONE: Record<ProfileItem["status"], string> = {
   confirmed: "bg-status-locked text-status-locked-foreground",
 };
 
-function PasteDialog({ open, onClose, onSubmit, pending }: { open: boolean; onClose: () => void; onSubmit: (title: string, text: string) => void; pending: boolean }) {
+function PasteDialog({ open, onClose, onSubmit, pending }: { open: boolean; onClose: () => void; onSubmit: (title: string, text: string) => Promise<boolean>; pending: boolean }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const submit = async () => {
+    if (!text.trim() || pending) return;
+    const ok = await onSubmit(title.trim() || "文字资料", text);
+    if (ok) {
+      setTitle("");
+      setText("");
+    }
+  };
   return (
-    <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog open={open} onOpenChange={(next) => (!next && !pending ? onClose() : undefined)}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>粘贴文字资料</DialogTitle>
           <DialogDescription>会议纪要、访谈记录、网页摘录等，粘贴后作为一份资料保存。</DialogDescription>
         </DialogHeader>
-        <Input aria-label="资料标题" placeholder="标题，如“2025 年年终经营分析会纪要”" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Textarea aria-label="资料内容" value={text} onChange={(e) => setText(e.target.value)} className="min-h-64" />
+        <Input aria-label="资料标题" autoFocus placeholder="标题，如“2025 年年终经营分析会纪要”" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Textarea
+          aria-label="资料内容"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+          className="min-h-64"
+        />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
             取消
           </Button>
-          <Button
-            disabled={!text.trim() || pending}
-            onClick={() => {
-              onSubmit(title.trim() || "文字资料", text);
-              setTitle("");
-              setText("");
-            }}
-          >
-            保存资料
+          <Button disabled={!text.trim() || pending} onClick={() => void submit()}>
+            {pending ? "保存中…" : "保存资料"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -144,9 +158,9 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
             void upload(e.dataTransfer.files);
           }}
           className={cn(
-            "flex items-center gap-x-4 gap-y-2 rounded-xl border-2 border-dashed px-4 transition-colors",
+            "flex items-center gap-x-4 gap-y-2 rounded-xl border-2 border-dashed px-4 transition-[background-color,border-color,scale] duration-(--duration-fast) ease-(--ease-out)",
             empty ? "flex-col py-10 text-center" : "flex-wrap py-3",
-            dragging ? "border-primary bg-primary/10" : "border-primary/40 bg-primary/5",
+            dragging ? "scale-[1.005] border-primary bg-primary/10" : "border-primary/40 bg-primary/5",
           )}
         >
           <input ref={fileRef} type="file" multiple accept={MATERIAL_ACCEPT} className="hidden" onChange={(e) => upload(e.target.files)} />
@@ -197,7 +211,7 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
                   <Download /> 原件
                 </Button>
               ) : null}
-              <Button variant="ghost" size="sm" disabled={!m.chars} onClick={() => setViewing(m.id)}>
+              <Button variant="ghost" size="sm" disabled={!m.chars} title={!m.chars ? "这份资料没有提取出文字" : undefined} onClick={() => setViewing(m.id)}>
                 <Eye /> 文字
               </Button>
               {canShare && !m.fromProject ? (
@@ -206,7 +220,15 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
                   size="sm"
                   disabled={share.isPending}
                   title={m.shared ? "取消后，本企业其他项目不再能用这份资料" : "企业简介、组织架构这类每个项目都要用的资料：设为共用后，本企业其他项目不用重传"}
-                  onClick={() => share.mutate({ id: m.id, shared: !m.shared }, { onError: (e) => toast.error(errorMessage(e)) })}
+                  onClick={() =>
+                    share.mutate(
+                      { id: m.id, shared: !m.shared },
+                      {
+                        onSuccess: () => toast.success(m.shared ? "已取消企业共用" : "已设为企业共用"),
+                        onError: (e) => toast.error(errorMessage(e)),
+                      },
+                    )
+                  }
                 >
                   <Building2 /> {m.shared ? "取消共用" : "设为企业共用"}
                 </Button>
@@ -214,7 +236,7 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
               {canEdit && !m.fromProject && (canDeleteAny || m.byId === currentUserId) ? (
                 <ConfirmAction
                   trigger={
-                    <Button variant="ghost" size="sm" aria-label={`删除资料《${m.title}》`}>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" aria-label={`删除资料《${m.title}》`}>
                       <Trash2 />
                     </Button>
                   }
@@ -223,10 +245,13 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
                   confirmLabel="删除"
                   destructive
                   onConfirm={() =>
-                    remove.mutateAsync(m.id).catch((e) => {
-                      toast.error(errorMessage(e));
-                      throw e;
-                    })
+                    remove
+                      .mutateAsync(m.id)
+                      .then(() => toast.success("资料已删除"))
+                      .catch((e) => {
+                        toast.error(errorMessage(e));
+                        throw e;
+                      })
                   }
                 />
               ) : null}
@@ -238,19 +263,18 @@ function MaterialLibrary({ materials, canEdit, canShare, canDeleteAny, currentUs
         open={pasting}
         pending={add.isPending}
         onClose={() => setPasting(false)}
-        onSubmit={(title, text) =>
-          add.mutate(
-            { title, kind: "note", text, ...(canShare && shareNew ? { shared: true } : {}) },
-            {
-              onSuccess: () => {
-                setPasting(false);
-                setShareNew(false);
-                toast.success("资料已保存");
-              },
-              onError: (e) => toast.error(errorMessage(e)),
-            }
-          )
-        }
+        onSubmit={async (title, text) => {
+          try {
+            await add.mutateAsync({ title, kind: "note", text, ...(canShare && shareNew ? { shared: true } : {}) });
+            setPasting(false);
+            setShareNew(false);
+            toast.success("资料已保存");
+            return true;
+          } catch (e) {
+            toast.error(errorMessage(e));
+            return false;
+          }
+        }}
       />
       <MaterialViewer id={viewing} onClose={() => setViewing(null)} />
     </section>
@@ -324,7 +348,7 @@ const AI_ASK = {
 } as const;
 
 function askAI(kind: keyof typeof AI_ASK) {
-  document.querySelector("[data-dingze-coach]")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  scrollIntoViewSmooth(document.querySelector("[data-dingze-coach]"), { block: "nearest" });
   askCoach(AI_ASK[kind]);
 }
 
@@ -397,7 +421,7 @@ export default function MaterialsPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.data?.rev, profile.dataUpdatedAt]);
-
+  const { confirm } = useConfirm();
   const persist = (next: ProfileItem[], rev = baseRev) =>
     save.mutateAsync({ items: next, baseRev: rev }).then((result) => {
       setItems(result.items);
@@ -405,9 +429,50 @@ export default function MaterialsPage() {
       return result;
     });
   const onSave = () => persist(items).then(() => toast.success("画像已保存"), (e) => toast.error(errorMessage(e)));
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
   const patch = (id: string, change: Partial<ProfileItem>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...change } : i)));
-
-  // The digital consultant reads materials and proposes profile items through the same
+  // Ctrl / ⌘ + S 保存企业画像；离开页面或刷新时若画像有未保存改动则提示。
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (dirty && !save.isPending) void onSaveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canEdit, dirty, save.isPending]);
+  const leaveAllowed = useRef(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const guard = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const to = new URL(link.href, window.location.href);
+      if (to.origin !== window.location.origin || to.pathname === window.location.pathname) return;
+      if (leaveAllowed.current) {
+        leaveAllowed.current = false;
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirm({ title: "离开资料页？", description: "企业画像有未保存的修改，离开后会丢失。", confirmLabel: "不保存，离开", destructive: true }).then((ok) => {
+        if (!ok || !link.isConnected) return;
+        leaveAllowed.current = true;
+        link.click();
+      });
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", guard, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", guard, true);
+    };
+  }, [dirty, confirm]);
   // path-based proposal tool as the workspace; nothing is written until the user approves.
   // 组织是企业级的：企业管理员不是项目负责人也能改；运营（运营管理员、咨询管理员）也在这里改。
   const canEditOrg = isAdmin || overview.memberTier === "ops" || !!overview.isEntAdmin || role === "ent_lead" || role === "consultant";
@@ -535,7 +600,7 @@ export default function MaterialsPage() {
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
                     className={cn(
-                      "flex items-center gap-1.5 border-b-2 px-3 py-2",
+                      "flex items-center gap-1.5 border-b-2 px-3 py-2 transition-colors duration-(--duration-fast) ease-(--ease-snappy)",
                       tab === key ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -556,10 +621,15 @@ export default function MaterialsPage() {
 
           <div className="flex flex-col gap-6 p-4 md:p-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {materials.error || profile.error ? (
-            <Alert variant="destructive">
-              <AlertTitle>加载失败</AlertTitle>
-              <AlertDescription>{errorMessage(materials.error ?? profile.error)}</AlertDescription>
-            </Alert>
+            <ErrorAlert
+              title="加载失败"
+              description={errorMessage(materials.error ?? profile.error)}
+              retrying={materials.isFetching || profile.isFetching}
+              onRetry={() => {
+                if (materials.error) void materials.refetch();
+                if (profile.error) void profile.refetch();
+              }}
+            />
           ) : null}
 
           {tab === "profile" ? (
@@ -579,8 +649,8 @@ export default function MaterialsPage() {
                 </Button>
               ) : null}
               {canEdit ? (
-                <Button size="sm" variant={dirty ? "default" : "outline"} disabled={!dirty || save.isPending} onClick={onSave}>
-                  <Save /> {dirty ? "保存画像" : "已保存"}
+                <Button size="sm" variant={dirty ? "default" : "outline"} disabled={!dirty || save.isPending} title={dirty ? "Ctrl / ⌘ + S 也可保存" : "已是最新"} onClick={onSave}>
+                  <Save /> {save.isPending ? "保存中…" : dirty ? "保存画像" : "已保存"}
                 </Button>
               ) : null}
             </div>
@@ -633,7 +703,29 @@ export default function MaterialsPage() {
                                 </Button>
                               ) : null}
                               {canEdit ? (
-                                <Button variant="ghost" size="sm" aria-label="删除" onClick={() => setItems((list) => list.filter((i) => i.id !== item.id))}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  aria-label={`删除画像条目「${item.topic || "未命名"}」`}
+                                  onClick={() => {
+                                    const removed = item;
+                                    const index = items.findIndex((i) => i.id === item.id);
+                                    setItems((list) => list.filter((i) => i.id !== item.id));
+                                    toast("已删除画像条目", {
+                                      action: {
+                                        label: "撤销",
+                                        onClick: () =>
+                                          setItems((list) => {
+                                            if (list.some((i) => i.id === removed.id)) return list;
+                                            const next = [...list];
+                                            next.splice(Math.min(index, next.length), 0, removed);
+                                            return next;
+                                          }),
+                                      },
+                                    });
+                                  }}
+                                >
                                   <Trash2 />
                                 </Button>
                               ) : null}

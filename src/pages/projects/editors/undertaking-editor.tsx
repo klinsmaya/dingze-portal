@@ -12,7 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { sourceLookup } from "@/lib/dingze/goal-sources";
-import { errorAnchors, moveById, patchById, removeById } from "@/lib/dingze/rows";
+import { errorAnchors, patchById, removeById } from "@/lib/dingze/rows";
 import { cn } from "@/lib/utils";
 
 import { AddButton, EditorToolbar, ImportButton, RowActions, TextCell } from "./kit";
@@ -41,7 +41,20 @@ export function UndertakingEditor({ value, onChange, readOnly, issues, upstream 
   const seed = undertakingsFromRaci(raci, sourceLookup(upstream["S2-03"], upstream["S2-08"]), rows);
   const set = (next: DeptUndertaking[]) => onChange({ rows: next });
   const sorted = [...rows].sort((a, b) => depts.findIndex((d) => d.id === a.deptId) - depts.findIndex((d) => d.id === b.deptId));
-
+  const moveWithinDept = (id: string, delta: -1 | 1) => {
+    const target = sorted.find((r) => r.id === id);
+    if (!target) return;
+    const peers = sorted.filter((r) => r.deptId === target.deptId);
+    const index = peers.findIndex((r) => r.id === id);
+    const swap = peers[index + delta];
+    if (!swap) return;
+    const next = [...rows];
+    const a = next.findIndex((r) => r.id === target.id);
+    const b = next.findIndex((r) => r.id === swap.id);
+    if (a < 0 || b < 0) return;
+    [next[a], next[b]] = [next[b], next[a]];
+    set(next);
+  };
   return (
     <section aria-label="部门目标承接表" className="flex flex-col gap-4">
       <EditorToolbar hint="部门承接自己担任 A / R 的项目或路径，写清目的、任务、衡量指标和指标值。">
@@ -122,7 +135,20 @@ export function UndertakingEditor({ value, onChange, readOnly, issues, upstream 
                     </td>
                   ))}
                   <td className="px-1 py-1">
-                    <RowActions label={`${r.deptName} ${r.task}`} readOnly={readOnly} onRemove={() => set(removeById(rows, r.id))} onMove={(delta) => set(moveById(rows, r.id, delta))} />
+                    {(() => {
+                      const peers = sorted.filter((x) => x.deptId === r.deptId);
+                      const idx = peers.findIndex((x) => x.id === r.id);
+                      return (
+                        <RowActions
+                          label={`${r.deptName} ${r.task}`}
+                          readOnly={readOnly}
+                          canMoveUp={idx > 0}
+                          canMoveDown={idx >= 0 && idx < peers.length - 1}
+                          onRemove={() => set(removeById(rows, r.id))}
+                          onMove={(delta) => moveWithinDept(r.id, delta)}
+                        />
+                      );
+                    })()}
                   </td>
                 </tr>
               ))

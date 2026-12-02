@@ -5,8 +5,8 @@ import { toast } from "sonner";
 
 import { ARTIFACTS, SPEC_ITEMS, STAGES, STATUS_LABELS, type ArtifactStatus, type SpecItem, getArtifactDef } from "@dingze/shared";
 
+import { ErrorAlert } from "@/components/dingze/motion";
 import { StatusBadge } from "@/components/dingze/status-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -133,10 +133,7 @@ export default function ArtifactsPage({ embedded = false }: { embedded?: boolean
       </div>
 
       {registry.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>成果清单加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(registry.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert title="成果清单加载失败" description={errorMessage(registry.error)} retrying={registry.isFetching} onRetry={() => void registry.refetch()} />
       ) : registry.isLoading ? (
         <Skeleton className="h-96 rounded-xl" />
       ) : (
@@ -196,7 +193,14 @@ export default function ArtifactsPage({ embedded = false }: { embedded?: boolean
               {listed.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                    没有符合筛选条件的成果
+                    <div className="flex flex-col items-center gap-2">
+                      <span>没有符合筛选条件的成果</span>
+                      {filter.stage !== "all" || filter.status !== "all" ? (
+                        <Button size="sm" variant="outline" onClick={() => setFilter({ stage: "all", status: "all" })}>
+                          重置筛选
+                        </Button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ) : null}

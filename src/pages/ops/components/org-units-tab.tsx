@@ -97,7 +97,9 @@ export function OrgUnitsEditor({
         </Empty>
       ) : (
         <ul className="overflow-hidden rounded-xl border bg-card">
-          {nodes.map((node) => (
+          {nodes.map((node) => {
+            const hasChildren = orgUnits.some((u) => u.parentId === node.id);
+            return (
             <li key={node.id} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
               <span style={{ paddingLeft: `${node.depth * 1.5}rem` }} className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
@@ -130,25 +132,34 @@ export function OrgUnitsEditor({
               >
                 <Pencil />
               </Button>
-              <ConfirmAction
-                trigger={
-                  <Button variant="ghost" size="icon-sm" aria-label={`删除 ${node.name}`} className="text-destructive">
+              {hasChildren ? (
+                <span title="请先移除或移出下级部门后再删除">
+                  <Button variant="ghost" size="icon-sm" disabled aria-label={`删除 ${node.name}（有下级部门）`}>
                     <Trash2 />
                   </Button>
-                }
-                title={`删除“${node.name}”？`}
-                description="有下级部门或仍有项目成员归属的部门不能删除。"
-                confirmLabel="删除"
-                destructive
-                onConfirm={() =>
-                  remove.mutateAsync(
-                    { ...ids, id: node.id },
-                    { onSuccess: () => toast.success("已删除"), onError: (error) => toast.error(errorMessage(error)) }
-                  )
-                }
-              />
+                </span>
+              ) : (
+                <ConfirmAction
+                  trigger={
+                    <Button variant="ghost" size="icon-sm" aria-label={`删除 ${node.name}`} className="text-destructive">
+                      <Trash2 />
+                    </Button>
+                  }
+                  title={`删除“${node.name}”？`}
+                  description="仍有项目成员归属的部门不能删除。"
+                  confirmLabel="删除"
+                  destructive
+                  onConfirm={() =>
+                    remove.mutateAsync(
+                      { ...ids, id: node.id },
+                      { onSuccess: () => toast.success("已删除"), onError: (error) => toast.error(errorMessage(error)) }
+                    )
+                  }
+                />
+              )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

@@ -21,9 +21,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { type EditorChrome, useEditorChrome } from "@/pages/projects/components/edit-session";
+import { scrollIntoViewSmooth } from "@/lib/dingze/motion";
 import { errorAnchors, patchById, removeById } from "@/lib/dingze/rows";
 import { cn } from "@/lib/utils";
-
 import { FIGURE_3_7, type Figure37Item } from "@/lib/dingze/figure-3-7";
 
 import { FIND_PATH_STEPS, Figure37Card } from "./find-path";
@@ -86,12 +86,14 @@ export function DecodeMapEditor({ value, onChange, readOnly, issues, upstream }:
   };
   // 子步骤 1–4 come from the URL (?sub=), set by the top bar and the route rail.
   const [params] = useSearchParams();
-  const sub = Math.min(4, Math.max(1, Number(params.get("sub")) || 1));
+  const rawSub = params.get("sub");
+  const sub = Math.min(4, Math.max(1, Number(rawSub) || 1));
   useEffect(() => {
+    if (!rawSub) return;
     const key = FIND_PATH_STEPS[sub - 1]?.perspective;
-    const timer = window.setTimeout(() => document.querySelector(`[data-mm-root="${key}"], [data-perspective="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+    const timer = window.setTimeout(() => scrollIntoViewSmooth(document.querySelector(`[data-mm-root="${key}"], [data-perspective="${key}"]`), { block: "center" }), 80);
     return () => window.clearTimeout(timer);
-  }, [sub, view]);
+  }, [rawSub, sub, view]);
   const invalid = errorAnchors(issues);
   const themes = value.themes ?? [];
   const goals = targetsOf(upstream["S2-03"])?.goals ?? [];

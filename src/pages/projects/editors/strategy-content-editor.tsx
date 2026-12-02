@@ -168,13 +168,14 @@ function HouseView({ value, onChange, readOnly, issues }: EditorProps) {
 
       {!readOnly ? (
         <div className="flex flex-wrap gap-2 border-x border-border px-3 py-2">
-          <Button variant="outline" size="sm" onClick={addBattlefield} disabled={value.battlefields.length >= MAX_BATTLEFIELDS}>
+          <Button variant="outline" size="sm" onClick={addBattlefield} disabled={value.battlefields.length >= MAX_BATTLEFIELDS} title={value.battlefields.length >= MAX_BATTLEFIELDS ? `最多添加 ${MAX_BATTLEFIELDS} 个战场` : undefined}>
             <Plus /> 添加战场
           </Button>
           {value.battlefields.length > 0 ? (
             <Button
               variant="ghost"
               size="sm"
+              className="text-destructive hover:text-destructive"
               onClick={() => set({ battlefields: value.battlefields.slice(0, -1) })}
             >
               <Trash2 /> 删除最后一个战场

@@ -70,7 +70,7 @@ export function ValidationBar({
       role="status"
       aria-label="校验结果"
       className={cn(
-        "flex flex-col gap-1.5 rounded-xl border px-4 py-3 text-sm",
+        "flex flex-col gap-1.5 rounded-xl border px-4 py-3 text-sm transition-colors duration-(--duration-normal) ease-(--ease-out)",
         errors.length && optional
           ? "border-[color:var(--dz-warn)]/40 bg-card text-foreground"
           : errors.length

@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useMatch, useNavigate, useParams } from "rea
 
 import { UserDropdown } from "@/components/app-shell/header";
 import { NotificationBell } from "@/components/dingze/notification-bell";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ARTIFACTS, PROJECT_ROLE_LABELS, STAGES, isArchivedProject, type ProjectRole, type StageKey } from "@dingze/shared";
 import type { ArtifactOverview, ProjectSummary } from "@/lib/dingze/api";
+import { errorMessage } from "@/lib/dingze/errors";
 import { setGateHint } from "@/lib/dingze/gate-hint";
 import { brandHome } from "@/lib/dingze/portal-role";
 import { projectRoleLabel } from "@/lib/dingze/project-list";
@@ -72,9 +74,9 @@ function ProjectSwitcher({ projectId, projects, section }: { projectId: number; 
   if (projects.length < 2 && !selfEnterprise) return <div className="flex min-w-0 max-w-[20rem] items-center" title={label}>{title}</div>;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex min-w-0 max-w-[20rem] items-center gap-1 rounded-md px-1.5 py-1 hover:bg-white/10" aria-label="切换项目" title={`${label}（切换项目）`}>
+      <DropdownMenuTrigger className="group/switcher flex min-w-0 max-w-[20rem] items-center gap-1 rounded-md px-1.5 py-1 transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10" aria-label="切换项目" title={`${label}（切换项目）`}>
         {title}
-        <ChevronDown className="size-3.5 shrink-0 text-band-muted" />
+        <ChevronDown className="size-3.5 shrink-0 text-band-muted transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-popup-open/switcher:rotate-180" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
         <DropdownMenuGroup>
@@ -134,7 +136,7 @@ function ProjectTopbar({
   const home = brandHome(useSystemRoles().roles, projectId);
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b-2 border-gold px-3 text-band-foreground md:px-4" style={{ background: "var(--band)" }}>
-      <Link to={home.to} aria-label={`返回${home.label}`} title={home.label} className="flex shrink-0 items-center gap-2 rounded-lg pr-1 hover:bg-white/10">
+      <Link to={home.to} aria-label={`返回${home.label}`} title={home.label} className="flex shrink-0 items-center gap-2 rounded-lg pr-1 transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10 active:scale-[0.98]">
         <span className="flex size-9 items-center justify-center rounded-lg border border-white/25 font-heading text-lg font-bold text-gold">责</span>
         <span className="hidden font-heading text-[15px] font-bold tracking-wide xl:inline">自驱战略</span>
       </Link>
@@ -144,7 +146,7 @@ function ProjectTopbar({
         {nav.map((item) => {
           const active = item.key === activeKey;
           const className = cn(
-            "flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pt-0.5 text-sm",
+            "flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pt-0.5 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy)",
             active ? "border-gold font-bold text-band-foreground" : item.locked ? cn("border-transparent text-band-muted/60", item.gate ? "hover:text-band-foreground" : "cursor-not-allowed") : "border-transparent text-band-muted hover:text-band-foreground",
           );
           const inner = (
@@ -208,9 +210,16 @@ function ProjectTopbar({
 
 export default function ProjectLayout() {
   const projectId = Number(useParams().projectId);
-  const { project, data: projects, isLoading, error, notFound } = useProject(projectId);
+  const projectQuery = useProject(projectId);
+  const { project, data: projects, isLoading, error, notFound } = projectQuery;
   const overview = useProjectOverview(project);
-  // The workspace fills the screen; its panel toggle goes into the top bar's action slot.
+  const retryProject = () => {
+    if (error) {
+      void projectQuery.refetch();
+    } else if (overview.error && project) {
+      void overview.refetch();
+    }
+  };
   const inWorkspace = !!useMatch("/projects/:projectId/workspace/*");
   // 资料页和填写页一样：左边内容自己滚动，右边对话的输入框固定在底部（大屏）。
   const fillScreen = !!useMatch("/projects/:projectId/materials");
@@ -235,10 +244,12 @@ export default function ProjectLayout() {
           {error || overview.error || notFound || isLoading || !project || !overview.data ? (
             <div className="p-6">
               {error || overview.error ? (
-                <Alert variant="destructive">
-                  <AlertTitle>项目加载失败</AlertTitle>
-                  <AlertDescription>请稍后刷新重试</AlertDescription>
-                </Alert>
+                <ErrorAlert
+                  title="项目加载失败"
+                  description={errorMessage(error ?? overview.error)}
+                  retrying={projectQuery.isFetching || overview.isFetching}
+                  onRetry={retryProject}
+                />
               ) : notFound ? (
                 <Alert>
                   <AlertTitle>找不到这个项目</AlertTitle>
@@ -265,12 +276,12 @@ export default function ProjectLayout() {
       <div className={cn("flex flex-1 flex-col", fillScreen && "lg:min-h-0")}>
         {error || overview.error ? (
           <div className="p-6">
-            <Alert variant="destructive">
-              <AlertTitle>项目加载失败</AlertTitle>
-              <AlertDescription>
-                {(error ?? overview.error) instanceof Error ? (error ?? overview.error)!.message : "请稍后刷新重试"}
-              </AlertDescription>
-            </Alert>
+            <ErrorAlert
+              title="项目加载失败"
+              description={errorMessage(error ?? overview.error)}
+              retrying={projectQuery.isFetching || overview.isFetching}
+              onRetry={retryProject}
+            />
           </div>
         ) : notFound ? (
           <div className="p-6">

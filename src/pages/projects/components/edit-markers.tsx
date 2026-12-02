@@ -114,11 +114,17 @@ export function CommentPins({
   useEffect(() => {
     const main = document.querySelector<HTMLElement>("[data-dingze-main]");
     if (!main) return;
+    const activePins = pins.filter((p) => !p.resolved);
+    if (!activePins.length) {
+      setBoxes([]);
+      return;
+    }
+    let raf = 0;
     const measure = () => {
+      raf = 0;
       const host = main.getBoundingClientRect();
       const out: { pin: Pin; top: number; left: number }[] = [];
-      for (const pin of pins) {
-        if (pin.resolved) continue;
+      for (const pin of activePins) {
         let el: HTMLElement | null = null;
         for (const c of pin.anchors.flatMap(anchorCandidates)) {
           el = main.querySelector<HTMLElement>(`[data-anchor="${esc(c)}"]`);
@@ -129,20 +135,32 @@ export function CommentPins({
         const r = el.getBoundingClientRect();
         out.push({
           pin,
-          top: r.top - host.top + main.scrollTop - 6,
-          left: side === "left" ? Math.max(0, r.left - host.left + main.scrollLeft - 8) : Math.min(r.right - host.left + main.scrollLeft - 14, host.width - 28),
+          top: Math.round(r.top - host.top + main.scrollTop - 6),
+          left: Math.round(side === "left" ? Math.max(0, r.left - host.left + main.scrollLeft - 8) : Math.min(r.right - host.left + main.scrollLeft - 14, host.width - 28)),
         });
       }
-      setBoxes(out);
+      setBoxes((prev) => {
+        if (prev.length === out.length && prev.every((p, i) => p.pin.id === out[i].pin.id && p.top === out[i].top && p.left === out[i].left)) return prev;
+        return out;
+      });
+    };
+    const schedule = () => {
+      if (!raf) raf = window.requestAnimationFrame(measure);
     };
     measure();
-    const timer = window.setInterval(measure, 800);
-    window.addEventListener("resize", measure);
-    main.addEventListener("scroll", measure, true);
+    const ro = new ResizeObserver(schedule);
+    ro.observe(main);
+    if (main.firstElementChild) ro.observe(main.firstElementChild);
+    const mo = new MutationObserver(schedule);
+    mo.observe(main, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    main.addEventListener("scroll", schedule, { capture: true, passive: true });
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("resize", measure);
-      main.removeEventListener("scroll", measure, true);
+      if (raf) window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", schedule);
+      main.removeEventListener("scroll", schedule, true);
     };
   }, [pins, side]);
   return (
@@ -154,8 +172,11 @@ export function CommentPins({
           onClick={() => onOpen(pin.id)}
           aria-label={`${what} ${pin.no}，${pin.label}${what === "批注" ? "，未解决" : ""}`}
           title={pin.label}
-          className={cn("absolute z-10 flex size-6 items-center justify-center text-[11px] font-bold text-white shadow", side === "left" ? "rounded-md" : "rounded-full rounded-br-none")}
-          style={{ top, left, background: tone, outline: activeId === pin.id ? "2px solid var(--gold)" : undefined }}
+          className={cn(
+            "dz-animate-pop absolute top-0 left-0 z-10 flex size-6 items-center justify-center text-[11px] font-bold text-white shadow transition-[scale] duration-(--duration-fast) ease-(--ease-snappy) hover:scale-110 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100",
+            side === "left" ? "rounded-md" : "rounded-full rounded-br-none",
+          )}
+          style={{ transform: `translate3d(${left}px, ${top}px, 0)`, background: tone, outline: activeId === pin.id ? "2px solid var(--gold)" : undefined }}
         >
           {pin.no}
         </button>

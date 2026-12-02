@@ -84,12 +84,16 @@ export default function CampDetailPage() {
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil /> 编辑批次
             </Button>
-            <Button variant="outline" onClick={() => setAttaching(true)} disabled={camp.status === "closed"}>
-              <Plus /> 编入已有项目
-            </Button>
-            <Button onClick={() => setEnrolling(true)} disabled={camp.status === "closed"}>
-              <Building2 /> 批量加企业
-            </Button>
+            {camp.status !== "closed" ? (
+              <>
+                <Button variant="outline" onClick={() => setAttaching(true)}>
+                  <Plus /> 编入已有项目
+                </Button>
+                <Button onClick={() => setEnrolling(true)}>
+                  <Building2 /> 批量加企业
+                </Button>
+              </>
+            ) : null}
           </>
         }
       />
@@ -160,9 +164,11 @@ function PrepTab({ camp, projects, onAccounts }: { camp: Camp; projects: CampPro
           <Button size="sm" disabled={invites.isPending} onClick={issueCodes} title="每家企业一个免审核邀请码（项目成员 · 20 人 · 60 天），转发给企业自己发给参训人员">
             <Ticket /> {invites.isPending ? "生成中…" : "一键发团队码"}
           </Button>
-          <Button size="sm" variant="outline" disabled={!notReady.length || remind.isPending} onClick={() => send()}>
-            <Bell /> 提醒未就绪的 {notReady.length} 家
-          </Button>
+          {notReady.length > 0 ? (
+            <Button size="sm" variant="outline" disabled={remind.isPending} onClick={() => send()}>
+              <Bell /> {remind.isPending ? "提醒中…" : `提醒未就绪的 ${notReady.length} 家`}
+            </Button>
+          ) : null}
         </span>
       </div>
       {codes ? <TeamCodes codes={codes} onClose={() => setCodes(null)} /> : null}

@@ -1,11 +1,11 @@
-import { Activity, Bot, Building2, FolderKanban, MessageSquareText, Plus, UserPlus } from "lucide-react";
+import { Bot, Building2, FolderKanban, MessageSquareText, Plus, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { EmptyState } from "@/components/dingze/empty-state";
+import { ErrorAlert } from "@/components/dingze/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -108,35 +108,39 @@ export default function OpsBoardPage() {
       />
 
       {board.error ? (
-        <Alert variant="destructive">
-          <AlertTitle>看板加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(board.error)}</AlertDescription>
-        </Alert>
+        <ErrorAlert title="看板加载失败" description={errorMessage(board.error)} retrying={board.isFetching} onRetry={() => void board.refetch()} />
       ) : board.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              icon={<Building2 />}
-              label="企业"
-              value={number.format(board.data?.enterprises.length ?? 0)}
-              hint={`停用 ${board.data?.enterprises.filter((e) => e.status !== "active").length ?? 0} 家`}
-            />
+            {(() => {
+              const disabledEnterprises = board.data?.enterprises.filter((e) => e.status !== "active").length ?? 0;
+              return (
+                <Stat
+                  icon={<Building2 />}
+                  label="企业"
+                  value={number.format(board.data?.enterprises.length ?? 0)}
+                  hint={disabledEnterprises > 0 ? `停用 ${disabledEnterprises} 家` : undefined}
+                />
+              );
+            })()}
             <Stat icon={<FolderKanban />} label="项目" value={number.format(all.length)} hint={`已完成三阶段 ${all.filter((p) => p.stages.every((s) => s.total && s.locked === s.total)).length} 个`} />
             <Stat icon={<MessageSquareText />} label="待办积压" value={number.format(backlogTotal)} />
             <Stat icon={<Bot />} label="数字咨询师 · 近 30 天" value={`${number.format(turns30)} 轮`} hint={`约 ${tokens(tokens30)} Token`} />
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <NativeSelect size="sm" aria-label="按企业筛选" value={enterpriseId} onChange={(e) => setEnterpriseId(e.target.value)}>
-              <NativeSelectOption value="">全部企业</NativeSelectOption>
-              {(board.data?.enterprises ?? []).map((e) => (
-                <NativeSelectOption key={e.id} value={String(e.id)}>
-                  {e.shortName || e.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            {(board.data?.enterprises.length ?? 0) > 1 ? (
+              <NativeSelect size="sm" aria-label="按企业筛选" value={enterpriseId} onChange={(e) => setEnterpriseId(e.target.value)}>
+                <NativeSelectOption value="">全部企业</NativeSelectOption>
+                {(board.data?.enterprises ?? []).map((e) => (
+                  <NativeSelectOption key={e.id} value={String(e.id)}>
+                    {e.shortName || e.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            ) : null}
             {camps.data?.length ? (
               <NativeSelect size="sm" aria-label="按训练营批次筛选" value={campId} onChange={(e) => setCampId(e.target.value)}>
                 <NativeSelectOption value="">全部批次</NativeSelectOption>
@@ -147,22 +151,44 @@ export default function OpsBoardPage() {
                 ))}
               </NativeSelect>
             ) : null}
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
               <Switch checked={onlyBacklog} onCheckedChange={setOnlyBacklog} />
               只看有待办的项目
             </label>
+            {enterpriseId || campId || onlyBacklog ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setEnterpriseId("");
+                  setCampId("");
+                  setOnlyBacklog(false);
+                }}
+              >
+                重置筛选
+              </Button>
+            ) : null}
           </div>
 
           {projects.length === 0 ? (
-            <Empty className="border bg-card">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Activity />
-                </EmptyMedia>
-                <EmptyTitle>{all.length ? "没有符合条件的项目" : "还没有项目"}</EmptyTitle>
-                <EmptyDescription>{all.length ? "调整筛选条件看看。" : "在企业详情里创建项目后，这里会显示进度与用量。"}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="bg-card"
+              text={all.length ? "没有符合筛选条件的项目。" : "还没有项目，在企业详情里创建项目后，这里会显示进度与用量。"}
+              action={
+                all.length ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEnterpriseId("");
+                      setCampId("");
+                      setOnlyBacklog(false);
+                    }}
+                  >
+                    重置筛选
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="overflow-x-auto rounded-xl border bg-card">
               <Table>
@@ -192,7 +218,9 @@ export default function OpsBoardPage() {
                             </Badge>
                           ) : null}
                           <div className="font-medium">
-                            {p.name}
+                            <Link to={`/projects/${p.id}/overview`} className="hover:text-brand hover:underline">
+                              {p.name}
+                            </Link>
                             <span className="ml-1 text-xs font-normal text-muted-foreground">{p.year}</span>
                           </div>
                         </TableCell>
