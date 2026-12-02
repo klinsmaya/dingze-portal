@@ -19,62 +19,62 @@
 
 ## 2. 目录
 
-| 路径 | 内容 |
-|---|---|
-| `src/routes.tsx` | 应用路由与菜单：我的项目、项目（待办 / 定责 / 资料 / 成果 / 专家咨询）、咨询师工作台、本企业、运营管理 |
-| `src/pages/projects/` | 项目页面：list、overview、workspace、artifacts、delivery、project-layout；`editors/` 每张表的编辑器；`components/` 步骤条、动作、校验条、导出、数字咨询师面板、书中方法、历史 |
-| `src/pages/board/` | 咨询师工作台 |
-| `src/pages/ops/`、`src/pages/enterprise/` | 运营管理、本企业 |
-| `src/lib/dingze/` | 接口封装（api、ops-api、records-api）、查询钩子、导出（sheets / xlsx / docx）、计划书合成、AI 建议应用、进度与下一步 |
-| `src/components/dingze/` | 状态徽标、通知铃铛 |
+| 路径                                       | 内容                                                                                                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/routes.tsx`                           | 应用路由与菜单：我的项目、项目（待办 / 定责 / 资料 / 成果 / 专家咨询）、咨询师工作台、本企业、运营管理                                                                                                                                                             |
+| `src/pages/projects/`                      | 项目页面：list、overview、workspace、artifacts、delivery、project-layout；`editors/` 每张表的编辑器；`components/` 步骤条、动作、校验条、导出、数字咨询师面板、书中方法、历史                                                                                      |
+| `src/pages/board/`                         | 咨询师工作台                                                                                                                                                                                                                                                       |
+| `src/pages/ops/`、`src/pages/enterprise/`  | 运营管理、本企业                                                                                                                                                                                                                                                   |
+| `src/lib/dingze/`                          | 接口封装（api、ops-api、records-api）、查询钩子、导出（sheets / xlsx / docx）、计划书合成、AI 建议应用、进度与下一步                                                                                                                                               |
+| `src/components/dingze/`                   | 状态徽标、通知铃铛                                                                                                                                                                                                                                                 |
 | `server-plugins/plugin-dingze/src/shared/` | `catalog`（成果目录与依赖）、`lifecycle`（状态机与解锁）、`validators` / `measures` / `goals` / `actions`（各阶段模型与校验）、`diff`、`board`、`book-notes`、`materials`（画像与资料检索）、`usage`（用量汇总）、`guidance`（引导缺口）、`expert`（专家咨询流转） |
-| `server-plugins/plugin-dingze/src/server/` | `collections/`、`services/`（access、artifacts、registry、notify、board、enterprises、ops、comments、materials、usage、guidance、expert）、`plugin.ts` |
-| `server-plugins/plugin-dingze/src/ai/` | `ai-employees/`（dingze-strategy-coach、dingze-goal-coach、dingze-action-coach）、`skills/`（内容 / 逻辑 / 衡量共识、找路径、RACI 级联、行动计划、工作台读写） |
-| `server-plugins/scripts/` | 插件构建与部署脚本 |
-| `tests/`、`e2e/` | 单测与 E2E |
+| `server-plugins/plugin-dingze/src/server/` | `collections/`、`services/`（access、artifacts、registry、notify、board、enterprises、ops、comments、materials、usage、guidance、expert）、`plugin.ts`                                                                                                             |
+| `server-plugins/plugin-dingze/src/ai/`     | `ai-employees/`（dingze-strategy-coach、dingze-goal-coach、dingze-action-coach）、`skills/`（内容 / 逻辑 / 衡量共识、找路径、RACI 级联、行动计划、工作台读写）                                                                                                     |
+| `server-plugins/scripts/`                  | 插件构建与部署脚本                                                                                                                                                                                                                                                 |
+| `tests/`、`e2e/`                           | 单测与 E2E                                                                                                                                                                                                                                                         |
 
 ## 3. 数据模型（插件 collections；除注明外均带空间字段）
 
-| 表 | 用途 |
-|---|---|
-| `dz_enterprises` | 企业档案（空间名、简称、规模、状态） |
-| `dz_org_units` | 组织部门 |
-| `dz_camps` | 训练营批次（只给运营）：名称、日期、地点、状态、今日目标表 |
-| `dz_invites` | 邀请码：企业、可选项目 / 项目角色 / 部门、名额、有效期、启停 |
-| `dz_registrations` | 凭码注册的申请：姓名、登录名、联系方式、密码哈希（审核后清空）、状态、审核人与原因；通过前不建账号 |
-| `dz_projects` | 项目（年度、场景、服务方式陪跑 / 自助、所属训练营批次、立项层级、时间刻度；S1-01 一律以六分法为必做表达） |
-| `dz_project_members` | 项目成员与项目角色 |
-| `dz_artifacts` | 成果：状态、当前 / 本步完成 / 定版版本、上游已变更、核对基线 `upstreamBase`（上游已变更时最后一次与上游一致的上游版本）、例外 |
+| 表                     | 用途                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dz_enterprises`       | 企业档案（空间名、简称、规模、状态）                                                                                                                                       |
+| `dz_org_units`         | 组织部门                                                                                                                                                                   |
+| `dz_camps`             | 训练营批次（只给运营）：名称、日期、地点、状态、今日目标表                                                                                                                 |
+| `dz_invites`           | 邀请码：企业、可选项目 / 项目角色 / 部门、名额、有效期、启停                                                                                                               |
+| `dz_registrations`     | 凭码注册的申请：姓名、登录名、联系方式、密码哈希（审核后清空）、状态、审核人与原因；通过前不建账号                                                                         |
+| `dz_projects`          | 项目（年度、场景、服务方式陪跑 / 自助、所属训练营批次、立项层级、时间刻度；S1-01 一律以六分法为必做表达）                                                                  |
+| `dz_project_members`   | 项目成员与项目角色                                                                                                                                                         |
+| `dz_artifacts`         | 成果：状态、当前 / 本步完成 / 定版版本、上游已变更、核对基线 `upstreamBase`（上游已变更时最后一次与上游一致的上游版本）、例外                                              |
 | `dz_artifact_versions` | 版本快照：rev、kind（ai_draft / enterprise_edit / consultant_revision）、payload、upstreamRefs、changes（本次保存包含的修改命令：来源、标签、关联批注、逐路径原值 / 新值） |
-| `dz_proposals` | 数字咨询师建议 |
-| `dz_dissents` | 团队异议 |
-| `dz_step_exceptions` | 跳步例外 |
-| `dz_audit_events` | 审计：动作、原因、前后状态、版本 |
-| `dz_exports` | 导出记录 |
-| `dz_notifications` | 站内通知 |
-| `dz_comments` | 批注：锚点（行 id / 字段路径）、anchors（圈选的一组锚点）、内容、@ 提及、回复（parentId）、解决状态、所在版本 |
-| `dz_materials` | 企业资料：标题、类型、文件名、原件（fileId，存于 `dz_material_files`，本地存储）、提取后的文字（≤ 15 万字）；`shared` 为真时同一企业的其他项目也能读（企业共用） |
-| `dz_material_files` | 资料原件（NocoBase 文件表，只允许登录用户上传，下载经 `downloadMaterial` 校验项目权限） |
-| `dz_profiles` | 企业画像：条目（类别、主题、内容、来源、草稿 / 已复核 / 已确认）、rev（并发保护） |
-| `dz_expert_requests` | 专家咨询：议题、问题、引用的定版版本（code / versionId / rev）、状态、专家、预约、纪要、意见 |
-| `dz_guidance_gaps` | 引导缺口（**平台共享，无空间字段**）：项目、成果、类别、描述、期望、摘录、规则包版本、评审状态与意见、发布版本 |
-| `dz_ai_sessions` | 数字咨询师对话归属项目的缓存（**无空间字段**，只在服务端汇总用量时读写） |
+| `dz_proposals`         | 数字咨询师建议                                                                                                                                                             |
+| `dz_dissents`          | 团队异议                                                                                                                                                                   |
+| `dz_step_exceptions`   | 跳步例外                                                                                                                                                                   |
+| `dz_audit_events`      | 审计：动作、原因、前后状态、版本                                                                                                                                           |
+| `dz_exports`           | 导出记录                                                                                                                                                                   |
+| `dz_notifications`     | 站内通知                                                                                                                                                                   |
+| `dz_comments`          | 批注：锚点（行 id / 字段路径）、anchors（圈选的一组锚点）、内容、@ 提及、回复（parentId）、解决状态、所在版本                                                              |
+| `dz_materials`         | 企业资料：标题、类型、文件名、原件（fileId，存于 `dz_material_files`，本地存储）、提取后的文字（≤ 15 万字）；`shared` 为真时同一企业的其他项目也能读（企业共用）           |
+| `dz_material_files`    | 资料原件（NocoBase 文件表，只允许登录用户上传，下载经 `downloadMaterial` 校验项目权限）                                                                                    |
+| `dz_profiles`          | 企业画像：条目（类别、主题、内容、来源、草稿 / 已复核 / 已确认）、rev（并发保护）                                                                                          |
+| `dz_expert_requests`   | 专家咨询：议题、问题、引用的定版版本（code / versionId / rev）、状态、专家、预约、纪要、意见                                                                               |
+| `dz_guidance_gaps`     | 引导缺口（**平台共享，无空间字段**）：项目、成果、类别、描述、期望、摘录、规则包版本、评审状态与意见、发布版本                                                             |
+| `dz_ai_sessions`       | 数字咨询师对话归属项目的缓存（**无空间字段**，只在服务端汇总用量时读写）                                                                                                   |
 
 成果内容是整张表的结构化快照，内部条目带稳定 `id`，供版本对比、数字咨询师按路径写入和跨表追溯。
 
 ## 4. 接口（资源 `dingze`，均为登录后可调，处理函数自行校验空间、项目角色与状态）
 
-| 分组 | 动作 |
-|---|---|
-| 项目 | `myProjects`（含阶段进度与按角色算出的下一步 `next`）、`projectOverview`（含每张表最近一次流转事件）、`consultantBoard` |
-| 成果 | `artifactDetail`、`saveArtifact`、`transition`（stepDone / submitReview / approve / returnToEdit / confirm / reopen / forceLock / forceReturn）、`recordDissent`、`grantException` |
-| 成果管理与交付 | `artifactRegistry`、`artifactHistory`（含每版修改记录）、`versionPayload`（修订对比取任意一版）、`versionDiff`、`deliveryBundle`、`recordExport` |
-| 通知 | `myNotifications`、`markNotificationsRead` |
-| 批注 | `listComments`、`addComment`、`resolveComment` |
-| 资料与画像 | `listMaterials`、`getMaterial`、`addMaterial`（可认领已上传的原件）、`downloadMaterial`、`deleteMaterial`、`searchMaterials`、`getProfile`、`saveProfile` |
-| 专家咨询 | `listExpertRequests`、`expertRequestDetail`、`createExpertRequest`、`actOnExpertRequest`（assign / schedule / answer / close / cancel） |
-| 运营看板与引导缺口 | `opsBoard`、`addGuidanceGap`、`listGuidanceGaps`、`reviewGuidanceGap` |
-| 运营 | `provisionEnterprise`、`listEnterprises`、`enterpriseDetail`、`updateEnterprise`、`addEnterpriseMembers`、`removeEnterpriseMember`、`saveOrgUnit`、`deleteOrgUnit`、`createProject`、`updateProject`、`setProjectMembers`、`removeProjectMember`、`listUsers`、`createUser`、`resetPassword` |
+| 分组               | 动作                                                                                                                                                                                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 项目               | `myProjects`（含阶段进度与按角色算出的下一步 `next`）、`projectOverview`（含每张表最近一次流转事件）、`consultantBoard`                                                                                                                                                                      |
+| 成果               | `artifactDetail`、`saveArtifact`、`transition`（stepDone / submitReview / approve / returnToEdit / confirm / reopen / forceLock / forceReturn）、`recordDissent`、`grantException`                                                                                                           |
+| 成果管理与交付     | `artifactRegistry`、`artifactHistory`（含每版修改记录）、`versionPayload`（修订对比取任意一版）、`versionDiff`、`deliveryBundle`、`recordExport`                                                                                                                                             |
+| 通知               | `myNotifications`、`markNotificationsRead`                                                                                                                                                                                                                                                   |
+| 批注               | `listComments`、`addComment`、`resolveComment`                                                                                                                                                                                                                                               |
+| 资料与画像         | `listMaterials`、`getMaterial`、`addMaterial`（可认领已上传的原件）、`downloadMaterial`、`deleteMaterial`、`searchMaterials`、`getProfile`、`saveProfile`                                                                                                                                    |
+| 专家咨询           | `listExpertRequests`、`expertRequestDetail`、`createExpertRequest`、`actOnExpertRequest`（assign / schedule / answer / close / cancel）                                                                                                                                                      |
+| 运营看板与引导缺口 | `opsBoard`、`addGuidanceGap`、`listGuidanceGaps`、`reviewGuidanceGap`                                                                                                                                                                                                                        |
+| 运营               | `provisionEnterprise`、`listEnterprises`、`enterpriseDetail`、`updateEnterprise`、`addEnterpriseMembers`、`removeEnterpriseMember`、`saveOrgUnit`、`deleteOrgUnit`、`createProject`、`updateProject`、`setProjectMembers`、`removeProjectMember`、`listUsers`、`createUser`、`resetPassword` |
 
 写操作带 `x-spaces: <企业空间>`；跨企业读取（我的项目、工作台、通知）由插件按调用者所在空间汇总。
 

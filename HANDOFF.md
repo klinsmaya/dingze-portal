@@ -1,17 +1,34 @@
-# 交接给 Codex：自驱战略 · 定三责
+# 交接说明：自驱战略 · 定三责（NocoBase 3 Core）
 
-> 写给接手开发的编码代理。先读本文件，再读 `AGENTS.md`（模板约定）和 `docs/`（产品文档）。本仓库**公开**：任何密码、令牌、内部凭据都不能写进仓库、提交信息或日志输出。
+> 本仓库现已在分支 `feat/nocobase-v3` 升级至 **NocoBase 3 Core 全栈源码架构**（详请见 `docs/v3-upgrade.md`）。本仓库**公开**：任何密码、令牌、内部凭据都不能写进仓库、提交信息或日志输出。
 
-## 1. 这是什么
+## 0. NocoBase 3 Core 快速上手
+
+- **运行要求**：Node.js `>= 24.0.0`，pnpm `10.x`。
+- **目录结构**：
+  - `packages/dingze-shared/` — 共享领域模型、成果目录、状态机与校验（`@dingze/shared`）
+  - `database/main/migrations/202612020001_create_dingze_core.ts` — 22 张 `dz_*` 业务表 + 4 张 `@nocobase/lifecycle` 表
+  - `database/main/seeds/202612020002_dingze_permission_sets.ts` — 5 套业务权限集种子
+  - `server/` — Hono OpenAPI 路由（`/api/dingze/*`、`/api/workflows/*`）、21 个业务服务、Lifecycle 引擎、3 位数字咨询师与 3 个 AI 工具
+  - `client/` — React 19 + `@nocobase/app-client` + Tailwind v4 + shadcn/Base UI 全部业务页与工作台编辑器
+  - `cli/commands/migrate-v2.ts` — V2 `exportSnapshot` JSON 数据导入命令（`pnpm nocobase migrate-v2 <file>`）
+  - `tests/` — 全量客户端/服务端/数据库测试（`pnpm check` 覆盖 `check:packages` / `lint` / `format:check` / `typecheck` / `test` / `build`）
+- **开发与校验**：`pnpm nocobase config init --dialect sqlite && pnpm nocobase db apply --connection main && pnpm dev`；提交前运行 `pnpm check`。
+
+---
+
+（以下保留 V2 时期的历史交接记录供对照）
+
+## 1. 这是什么（V2 历史）
 
 企业战略咨询平台「自驱战略 · 定三责」：把《自驱战略落地》第 2—4 章的三张管理检查表（定战略责 → 定目标责 → 定行动责）做成逐表填写、复核、定版的在线工作流，每个阶段配一位“数字咨询师”（NocoBase AI 员工）。
 
 由两部分组成：
 
-| 部分 | 位置 | 说明 |
-|---|---|---|
-| AI 门户 `dingze` | 本仓库根目录（React 19 + Refine + shadcn / Base UI + Tailwind v4 + Vite） | 部署在 `https://ziqu-dev.aihupo.cn/x/dingze/` |
-| 服务端插件 `@ziqu/plugin-dingze` | `server-plugins/plugin-dingze` | 数据表、业务动作（资源 `dingze`）、AI 员工与 Skill；前后端共用的模型与校验在 `src/shared`（门户里用别名 `@dingze/shared` 引入） |
+| 部分                             | 位置                                                                      | 说明                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| AI 门户 `dingze`                 | 本仓库根目录（React 19 + Refine + shadcn / Base UI + Tailwind v4 + Vite） | 部署在 `https://ziqu-dev.aihupo.cn/x/dingze/`                                                                                   |
+| 服务端插件 `@ziqu/plugin-dingze` | `server-plugins/plugin-dingze`                                            | 数据表、业务动作（资源 `dingze`）、AI 员工与 Skill；前后端共用的模型与校验在 `src/shared`（门户里用别名 `@dingze/shared` 引入） |
 
 需求基线：《企业战略咨询平台需求规格说明书》V1.2、附录 B 成果编号；交互基线：设计稿《10 思维导图 / 表格：修改调整与批注》（OPS-72 v1.3）。
 
@@ -33,20 +50,20 @@
 
 ## 3. 仓库地图
 
-| 路径 | 内容 |
-|---|---|
-| `src/routes.tsx` | 应用路由（`defineAppRoutes`；`registryRoutesEnabled = false`） |
-| `src/pages/projects/` | 项目相关页面：`list`（我的项目）、`overview`（待办）、`workspace`（定责，核心页面）、`artifacts`（成果与定版）、`delivery`（导出 / 交付）、`materials`、`expert`、`project-layout`（企业端 4 个入口 / 顾问端完整导航） |
-| `src/pages/projects/editors/` | 每张表的编辑器，`artifact-editor.tsx` 按编码分发；`kit.tsx`（TextCell / RowActions 等）；`tree-editor.tsx`（调结构 UI、思维导图、移动到…）；`find-path.tsx`（找路径五子步导航、图 3-7 参考卡） |
-| `src/pages/projects/components/` | 工作区部件：`edit-session`（编辑会话上下文）、`edit-markers`（画布标记与批注钉）、`changes-panel`（修改记录与修订）、`comments-panel`、`coach-panel`（数字咨询师、修改卡、三句开头）、`status-bar`（状态条与快捷键）、`artifact-actions`（流转按钮、首次“本步完成”说明） |
-| `src/lib/dingze/` | 前端逻辑：`edit-log`（修改 = 命令）、`tree-ops`（树操作，纯函数）、`api` / `queries` / `records-*`（接口）、`export/`（Excel / Word）、`diagram-*`（SVG / PNG）、`locate`（定位）、`progress`（下一步链接） |
-| `server-plugins/plugin-dingze/src/shared/` | `catalog`（成果目录：解锁、依赖、`plain` 人话标题、附录 B `SPEC_ITEMS`）、`lifecycle`（状态机）、`validators` / `measures` / `goals` / `actions`（各表模型与校验）、`diff`、`next-action`（下一步与协作状态）、`book-notes` |
-| `server-plugins/plugin-dingze/src/server/` | `collections/`、`services/`（artifacts、comments、materials、enterprises、ops、registry、expert…）、`plugin.ts`（动作注册）、`upgrade/`（启动时幂等的数据合并） |
-| `server-plugins/plugin-dingze/src/ai/` | 三位 AI 员工与 Skill（`dingze-workspace/SKILLS.md` 记录每张表的 payload 路径） |
-| `server-plugins/scripts/` | 插件构建 / 部署脚本；`demo-seed/` 演示数据种子（见其 README） |
-| `tests/logic/dingze/`、`tests/components/` | 单测；`e2e/dingze-isolation.spec.ts` 跨企业隔离 E2E |
-| `docs/` | 使用说明、架构、发布、成果目录、验收、交付总览、演示账号、更新记录（`changelog.md`）、路线图（`roadmap.md`） |
-| `registry/` | 模板自带的 NocoBase Registry 源码（`nocobase-ai` 等），一般不改 |
+| 路径                                       | 内容                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/routes.tsx`                           | 应用路由（`defineAppRoutes`；`registryRoutesEnabled = false`）                                                                                                                                                                                                           |
+| `src/pages/projects/`                      | 项目相关页面：`list`（我的项目）、`overview`（待办）、`workspace`（定责，核心页面）、`artifacts`（成果与定版）、`delivery`（导出 / 交付）、`materials`、`expert`、`project-layout`（企业端 4 个入口 / 顾问端完整导航）                                                   |
+| `src/pages/projects/editors/`              | 每张表的编辑器，`artifact-editor.tsx` 按编码分发；`kit.tsx`（TextCell / RowActions 等）；`tree-editor.tsx`（调结构 UI、思维导图、移动到…）；`find-path.tsx`（找路径五子步导航、图 3-7 参考卡）                                                                           |
+| `src/pages/projects/components/`           | 工作区部件：`edit-session`（编辑会话上下文）、`edit-markers`（画布标记与批注钉）、`changes-panel`（修改记录与修订）、`comments-panel`、`coach-panel`（数字咨询师、修改卡、三句开头）、`status-bar`（状态条与快捷键）、`artifact-actions`（流转按钮、首次“本步完成”说明） |
+| `src/lib/dingze/`                          | 前端逻辑：`edit-log`（修改 = 命令）、`tree-ops`（树操作，纯函数）、`api` / `queries` / `records-*`（接口）、`export/`（Excel / Word）、`diagram-*`（SVG / PNG）、`locate`（定位）、`progress`（下一步链接）                                                              |
+| `server-plugins/plugin-dingze/src/shared/` | `catalog`（成果目录：解锁、依赖、`plain` 人话标题、附录 B `SPEC_ITEMS`）、`lifecycle`（状态机）、`validators` / `measures` / `goals` / `actions`（各表模型与校验）、`diff`、`next-action`（下一步与协作状态）、`book-notes`                                              |
+| `server-plugins/plugin-dingze/src/server/` | `collections/`、`services/`（artifacts、comments、materials、enterprises、ops、registry、expert…）、`plugin.ts`（动作注册）、`upgrade/`（启动时幂等的数据合并）                                                                                                          |
+| `server-plugins/plugin-dingze/src/ai/`     | 三位 AI 员工与 Skill（`dingze-workspace/SKILLS.md` 记录每张表的 payload 路径）                                                                                                                                                                                           |
+| `server-plugins/scripts/`                  | 插件构建 / 部署脚本；`demo-seed/` 演示数据种子（见其 README）                                                                                                                                                                                                            |
+| `tests/logic/dingze/`、`tests/components/` | 单测；`e2e/dingze-isolation.spec.ts` 跨企业隔离 E2E                                                                                                                                                                                                                      |
+| `docs/`                                    | 使用说明、架构、发布、成果目录、验收、交付总览、演示账号、更新记录（`changelog.md`）、路线图（`roadmap.md`）                                                                                                                                                             |
+| `registry/`                                | 模板自带的 NocoBase Registry 源码（`nocobase-ai` 等），一般不改                                                                                                                                                                                                          |
 
 ## 4. 开发、检查、发布
 
@@ -138,26 +155,26 @@ npx tsc --noEmit && npx eslint src --quiet && npx vitest run tests
 
 ## 9. 待办（按优先级）
 
-00. **甲方意见（2026-10-13）**：两份预验收意见和书中方法复核意见中不需拍板的部分已完成（见 `docs/acceptance.md` 末四节）。等甲方签认的方法口径（增收术语对应、A/R 进计分卡、计分卡调整与评分锚点、KPI 硬限、S2-02 是否单列 P0、上游已变更能否正式下载、书表勘误）和需求扩展（字段来源分层、路径贡献口径、资源按期间核算、视觉规范）列在 `docs/roadmap.md` 第 1、2 节。签认前不改；面板上的待签认用语标【待确认】。改书中方法时只改 `shared/book-notes.ts`，完成检查会同时进入对话起步卡和自查复核清单，要同步检查 `tests/logic/dingze/task-guide.test.ts`、`self-service.test.ts`。每次升插件版本都在 `docs/changelog.md` 记一节。
+0. **甲方意见（2026-10-13）**：两份预验收意见和书中方法复核意见中不需拍板的部分已完成（见 `docs/acceptance.md` 末四节）。等甲方签认的方法口径（增收术语对应、A/R 进计分卡、计分卡调整与评分锚点、KPI 硬限、S2-02 是否单列 P0、上游已变更能否正式下载、书表勘误）和需求扩展（字段来源分层、路径贡献口径、资源按期间核算、视觉规范）列在 `docs/roadmap.md` 第 1、2 节。签认前不改；面板上的待签认用语标【待确认】。改书中方法时只改 `shared/book-notes.ts`，完成检查会同时进入对话起步卡和自查复核清单，要同步检查 `tests/logic/dingze/task-guide.test.ts`、`self-service.test.ts`。每次升插件版本都在 `docs/changelog.md` 记一节。
 
-0. **闭环第二、三批（用户已同意方案，均需改插件）：**
+1. **闭环第二、三批（用户已同意方案，均需改插件）：**
    - 第二批已完成（插件 0.19.1）：`dz_org_units.duty / headName`，`dz_artifacts.orgNotice`；动作 `importOrgUnits`、`setMemberDepartment`、`dismissOrgNotice`；组织变化由 `shared/org.ts` 的 `describeOrgChange` 生成说明，`ops.ts` 的 `flagOrgChange` 只标已定版的部门表（`ORG_DEPENDENT_CODES`）并通知主咨询师和企业项目负责人；定版 / 重开 / 退回时清空。自助项目上线后，“不需要重开”也要开放给企业项目负责人。
    - 训练营批次已完成（插件 0.21.0）：`dz_camps`（名称、日期、地点、状态、今日目标表 `focusCodes`），`dz_projects.campId`；`services/camps.ts` 的 `listCamps / saveCamp / campDetail / campEnroll / campAttach / campAccounts / campRemind / campClose`，都只给运营。营前准备复用 `shared/startup.ts` 的 `startupChecklist`（门户的 `project-startup.ts` 只是转出）。门户 `/ops/camps`、`/ops/camps/:campId`（营前准备 / 现场看板 / 结营），导入模板和解析在 `src/lib/dingze/camp-import.ts`。企业侧界面不区分训练营和内训。
    - 服务方式“陪跑 / 自助”已完成（插件 0.20.0）：`dz_projects.service`；`shared/lifecycle.ts` 的规则带 `service` / `selfRoles`（自助禁用提交复核和复核通过，新增 `selfReview`，解锁重开开放给企业项目负责人）；自查清单 `shared/self-review.ts`（完成检查、常见的坑、校验建议；0.26.0 起由定版门禁改为完成检查），服务端重建清单并逐条核对答案；`nextAction` / `collaborationStatus` 带服务方式。
    - 邀请码注册（审核制）已完成（插件 0.22.2）：`dz_invites`（码、企业、可选项目 / 角色 / 部门、名额、有效期、启停）和 `dz_registrations`（申请人信息、密码哈希、状态、审核人、原因）；`services/invites.ts`。公开动作只有 `checkInvite / registerWithInvite / registrationStatus`（进程内按 IP 和码限流）。申请时不建账号，只存密码哈希；审核通过时用 `insertUser` 建企业成员，再把哈希写回（`hooks: false`），并按码加入项目。企业管理员发的码不能给 `ent_lead`。门户：`/register`（`src/pages/register/invite.tsx`），登录前查申请状态（`basic-sign-in-form.tsx`），企业页“邀请注册”页签（`invites-tab.tsx`）。限流是进程内的，多实例部署时要换成共享存储。
    - 加人和项目成员统一（插件 0.41.0，2026-11-17）：项目角色只留 `ent_lead / member / consultant`（`readonly` 只是“本企业账号没加进项目”的状态，不入库；旧角色用 `shared/lifecycle.ts` 的 `normalizeProjectRole` 对齐）。规则在 `shared/members.ts`（账号类型、三级管理 `memberManagerTier / memberChangeBlocked`、默认负责人、默认项目、邀请码默认值、密码规则），服务在 `services/members.ts`（`upsertMembers`、`setProjectMembers`、`projectMembers`、`createUser(s)`、`setEnterpriseAdmin`、`setAccountDisabled`…）和 `services/accounts.ts`（`dz_accounts`：账号属于哪家企业、部门、停用、要不要先改初始密码；`assertAccountUsable` 在 `plugin.ts` 的 `action()` 里对每个要登录的动作生效，`signInGuard` 挂在实例的 `auth:signIn` 上）。升级对齐在 `upgrade/align-members.ts`。门户：项目成员窗口 `src/pages/projects/components/project-members-dialog.tsx`（运营和企业共用），成员管理 `src/pages/ops/components/members-tab.tsx`（`StaffTab / ConsultantsTab`），企业管理员的三个子页在 `src/pages/enterprise/`，账号状态门 `src/components/auth/account-gate.tsx`。上面几条里提到的旧角色名（主咨询师等）、“企业管理员发的码不能给 `ent_lead`”（现在建码不选角色）以这一条为准。**服务端这批改动没有在真实 NocoBase 上跑过。**
 
-1. **待用户决定：** 实例上钉钉认证器开着“自动注册”，没有改。改了会影响同实例的其他应用，要先问用户。
-2. **多人同时编辑：** 设计稿要求节点级锁和实时同步，同一字段冲突时给对比卡。现在只在保存时做版本冲突检查（409）。
-3. **粘贴与导出：** 表 3-10 已能从 Excel 粘贴（预览条数后导入）；导图里粘贴多行文字按缩进生成下级、导出 Excel 时可选“带批注”还没做。
-4. **S2-01 和 S2-03 合成“一棵路径树”：** 设计稿第 7 节提出，并标了“请架构确认”。现在是两份数据，靠子步骤 5“导入”衔接。动之前先和用户确认语义。
-5. 批注锚点迁移：拆分时批注跟着第一条，合并时跟着合并后的节点，删除时保留批注并标“原位置已删除”。
-6. 思维导图导出图片 / PDF（按当前折叠状态）；S2-01“解码地图版式”点节点跳回导图。
-7. 无障碍细节：修改结果的 aria-live 播报、触屏长按菜单（右键插入批注在触屏上还没有对应手势）。
-8. 设计稿画面里还没做的：协作者“正在导图里改…”的实时在场提示（依赖多人同步）；修订视图里删除行目前统一列在该目标的最后，没有插回原位置；其他行表（RACI、任务书等）还是输入框样式，没有换成 `GridCell`。
-9. 设计稿第 3 节里的快捷键：Ctrl+Enter / Ctrl+Shift+Enter 已在导图里支持，表格里还没有；复制粘贴节点也还没有。
-10. 企业知识库、Word 精排版、专家咨询的排期与费用：这些不在 V1 范围内，列为后续。
-11. 咨询师案例与经验知识库：平台级、脱敏、经审核入库，咨询师可检索，数字咨询师可引用（只作参考，不写入表格）。方案与分期见 `docs/roadmap.md` 第 5 节；开工前要先定授权与脱敏口径。
+2. **待用户决定：** 实例上钉钉认证器开着“自动注册”，没有改。改了会影响同实例的其他应用，要先问用户。
+3. **多人同时编辑：** 设计稿要求节点级锁和实时同步，同一字段冲突时给对比卡。现在只在保存时做版本冲突检查（409）。
+4. **粘贴与导出：** 表 3-10 已能从 Excel 粘贴（预览条数后导入）；导图里粘贴多行文字按缩进生成下级、导出 Excel 时可选“带批注”还没做。
+5. **S2-01 和 S2-03 合成“一棵路径树”：** 设计稿第 7 节提出，并标了“请架构确认”。现在是两份数据，靠子步骤 5“导入”衔接。动之前先和用户确认语义。
+6. 批注锚点迁移：拆分时批注跟着第一条，合并时跟着合并后的节点，删除时保留批注并标“原位置已删除”。
+7. 思维导图导出图片 / PDF（按当前折叠状态）；S2-01“解码地图版式”点节点跳回导图。
+8. 无障碍细节：修改结果的 aria-live 播报、触屏长按菜单（右键插入批注在触屏上还没有对应手势）。
+9. 设计稿画面里还没做的：协作者“正在导图里改…”的实时在场提示（依赖多人同步）；修订视图里删除行目前统一列在该目标的最后，没有插回原位置；其他行表（RACI、任务书等）还是输入框样式，没有换成 `GridCell`。
+10. 设计稿第 3 节里的快捷键：Ctrl+Enter / Ctrl+Shift+Enter 已在导图里支持，表格里还没有；复制粘贴节点也还没有。
+11. 企业知识库、Word 精排版、专家咨询的排期与费用：这些不在 V1 范围内，列为后续。
+12. 咨询师案例与经验知识库：平台级、脱敏、经审核入库，咨询师可检索，数字咨询师可引用（只作参考，不写入表格）。方案与分期见 `docs/roadmap.md` 第 5 节；开工前要先定授权与脱敏口径。
 
 ## 10. 验证一次改动的最小流程
 

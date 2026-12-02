@@ -1,39 +1,51 @@
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath } from 'node:url';
 
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { createNodeVitestConfig } from '@nocobase/dev-config/vitest/node';
+import { createReactVitestConfig } from '@nocobase/dev-config/vitest/react';
+import { defineConfig } from 'vitest/config';
 
-const root = fileURLToPath(new URL(".", import.meta.url));
-const registryRoot = fileURLToPath(new URL("./registry", import.meta.url));
-const extensionsRoot = fs.existsSync(registryRoot)
-  ? registryRoot
-  : fileURLToPath(new URL("./src/extensions", import.meta.url));
+const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@dingze/shared": fileURLToPath(
-        new URL("./server-plugins/plugin-dingze/src/shared", import.meta.url)
-      ),
-      "@/extensions": extensionsRoot,
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
   test: {
     root,
-    environment: "jsdom",
-    setupFiles: ["./tests/setup/vitest.ts"],
-    include: [
-      "tests/logic/**/*.test.{ts,tsx}",
-      "tests/components/**/*.test.{ts,tsx}",
-      "registry/*/tests/**/*.test.{ts,tsx}",
+    projects: [
+      createNodeVitestConfig({
+        test: {
+          root,
+          name: 'node',
+          include: ['tests/{server,database,cli,project}/**/*.test.{ts,tsx}'],
+        },
+      }),
+      createReactVitestConfig({
+        test: {
+          root,
+          name: 'client',
+          environment: './tests/setup/application-environment.ts',
+          include: ['tests/client/**/*.test.{ts,tsx}'],
+          setupFiles: ['./tests/setup/client-config.ts'],
+          server: {
+            deps: {
+              // Keep the fixture, application and plugin clients in the same React/router context.
+              // Server and shared modules stay external to preserve their service identities.
+              inline: [
+                /@nocobase\/app-testing\/(?:dist\/)?src\/client\//u,
+                /@nocobase\/app-client\//u,
+                /@[^/]+\/app-plugin-[^/]+\/(?:dist\/)?client\//u,
+              ],
+            },
+          },
+        },
+      }),
     ],
+    // Test files run in parallel: every test application gets its own temporary directory and database from @nocobase/app-testing, and each file runs in its own process.
+    // Only the directories above contain Vitest suites. Playwright has its own runner.
+    // Keep the command usable if an application intentionally removes all scaffold tests.
+    passWithNoTests: true,
     coverage: {
-      provider: "v8",
-      reportsDirectory: "./coverage",
-      reporter: ["text", "html"],
+      provider: 'v8',
+      reportsDirectory: './coverage',
+      reporter: ['text', 'html'],
     },
   },
 });
