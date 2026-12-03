@@ -1,4 +1,3 @@
-import { resolveAssetUrl } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Blocks, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -33,18 +32,12 @@ export function AuthPage({
       className={['auth-page', className].filter(Boolean).join(' ')}
       description={description}
       logo={
-        <>
-          <img
-            alt=''
-            className='dark:hidden'
-            src={resolveAssetUrl('/assets/logo-mark.png')}
-          />
-          <img
-            alt=''
-            className='hidden dark:block'
-            src={resolveAssetUrl('/assets/logo-mark-dark.png')}
-          />
-        </>
+        <span
+          aria-hidden
+          className='inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-gold/40 bg-brand font-heading text-lg font-bold text-gold shadow-xs dark:border-gold/30 dark:bg-gold dark:text-brand-foreground'
+        >
+          责
+        </span>
       }
       name={t('app.title')}
       title={title}

@@ -130,7 +130,7 @@ export function PanelToggle({
       aria-label={open ? '收起右栏' : '展开右栏（对话、批注、修改）'}
       aria-expanded={open}
       title={open ? '收起右栏' : '展开右栏'}
-      className='relative flex size-9 items-center justify-center rounded-lg text-band-foreground transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10 active:scale-95'
+      className='relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-[background-color,scale,color] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted hover:text-foreground active:scale-95'
     >
       {open ? (
         <PanelRightClose className='size-5' />

@@ -63,4 +63,24 @@ describe('route navigation', () => {
       'test:/orders:orders',
     );
   });
+
+  it('selects the matching non-root sibling navigation item for detail routes', () => {
+    const routes = [
+      page('home', '/'),
+      page('projects', '/projects'),
+      {
+        ...page('project', '/projects/:projectId'),
+        navigation: undefined,
+        children: [
+          {
+            ...page('project-overview', 'overview'),
+            navigation: undefined,
+          },
+        ],
+      },
+    ];
+    expect(selectedNavigationId(routes, '/projects/1/overview')).toBe(
+      'test:/projects:projects',
+    );
+  });
 });

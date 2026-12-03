@@ -1,10 +1,10 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { Fragment, useMemo, type ReactElement } from 'react';
+import { Fragment, useMemo, useState, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
+import { cn } from 'cn';
 
 import { AccountGate } from '#components/dingze/account-gate';
-import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
 
 import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
@@ -19,6 +19,7 @@ import {
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LayoutHeader } from './components/layout-header.js';
+import { LayoutHeaderSlotProvider } from './header-slot.js';
 import {
   AppSidebar,
   AppSidebarProvider,
@@ -101,27 +102,30 @@ export function AppLayout({
       ? t('settings.navigation', { defaultValue: 'Settings navigation' })
       : t('navigation.label', { defaultValue: 'Application navigation' });
 
-  // Project workspaces (`/projects/:projectId/*`) render their own full-screen top bar and stage
-  // navigation rail (see `client/pages/projects/project-layout.tsx`), so hide the outer sidebar
-  // while keeping the shared AppLayoutProviders, RouteTreeProvider and AccountGate intact.
-  const inProjectWorkspace = /^\/projects\/\d+(?:\/|$)/.test(pathname);
-  if (inProjectWorkspace) {
-    return (
-      <AppLayoutProviders>
-        <RouteTreeProvider routes={routes} access={access}>
-          <PageBreadcrumbProvider>
-            <AccountGate>
-              <div className='flex h-svh min-w-0 flex-1 flex-col overflow-hidden'>
-                <RouteLeaveBoundary hidden={loading}>
-                  <Outlet />
-                </RouteLeaveBoundary>
-              </div>
-            </AccountGate>
-          </PageBreadcrumbProvider>
-        </RouteTreeProvider>
-      </AppLayoutProviders>
-    );
-  }
+  const [headerMainHost, setHeaderMainHost] = useState<HTMLElement | null>(
+    null,
+  );
+  const [headerActionsHost, setHeaderActionsHost] =
+    useState<HTMLElement | null>(null);
+  const [hasCustomHeaderMain, setHasCustomHeaderMain] = useState(false);
+  const headerSlot = useMemo(
+    () => ({
+      mainHost: headerMainHost,
+      actionsHost: headerActionsHost,
+      setHasCustomMain: setHasCustomHeaderMain,
+    }),
+    [headerMainHost, headerActionsHost],
+  );
+
+  // Dense 3-column workspace routes (`/projects/:id/workspace/*`) auto-compact the shared
+  // sidebar to icon-rail mode so the editor and AI consultant have full room while keeping
+  // the exact same application shell, header, and navigation rail.
+  const workspaceScope =
+    pathname.match(/^(\/projects\/\d+\/workspace)(?:\/|$)/)?.[1] ?? null;
+  const inDenseWorkspace = workspaceScope !== null;
+  const inMaterialsWorkspace = /^\/projects\/\d+\/materials(?:\/|$)/.test(
+    pathname,
+  );
 
   return (
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers (such as
@@ -130,64 +134,89 @@ export function AppLayout({
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
           <AccountGate>
-            <AppSidebarProvider>
-              <AppSidebar
-                label={navigationLabel}
-                footer={
-                  <>
-                    {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                    {!inSettings && settingsEntry.length ? (
-                      <div className='shrink-0 border-t border-sidebar-border'>
-                        <NavigationMenu
-                          items={settingsEntry}
-                          label={t('settings.title')}
-                          selectedKey={undefined}
-                        />
-                      </div>
-                    ) : null}
-                    <AppSidebarFooter />
-                  </>
-                }
-              >
-                {inSettings ? <SettingsBack /> : null}
-                {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
-                <NavigationMenu
-                  items={menuItems}
+            <LayoutHeaderSlotProvider value={headerSlot}>
+              <AppSidebarProvider compactScope={workspaceScope}>
+                <AppSidebar
                   label={navigationLabel}
-                  selectedKey={selectedKey}
-                />
-              </AppSidebar>
-              <div className='flex min-w-0 flex-1 flex-col'>
-                <LayoutHeader className='sticky top-0 z-40 justify-between'>
-                  <div className='flex min-w-0 items-center gap-3'>
-                    <AppSidebarToggle />
-                    <div className='h-5 w-px shrink-0 bg-border' />
-                    {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
-                    <Breadcrumbs denied={denied} />
-                  </div>
-                  <HeaderActions />
-                </LayoutHeader>
-                {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
-            which take the width they need while the page narrows. */}
-                <div className='relative flex min-h-0 flex-1'>
-                  <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-                    <BrandWatermark className='-z-10' />
-                    {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
-            moved by the page's scrolling nor stretched by its height. */}
-                    <div className='h-full overflow-y-auto'>
-                      <Background>
-                        <RememberSettingsReturn inSettings={inSettings} />
-                        <RouteLeaveBoundary hidden={loading}>
-                          <Outlet />
-                        </RouteLeaveBoundary>
-                      </Background>
+                  footer={
+                    <>
+                      {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                      {!inSettings && settingsEntry.length ? (
+                        <div className='shrink-0 border-t border-sidebar-border'>
+                          <NavigationMenu
+                            items={settingsEntry}
+                            label={t('settings.title')}
+                            selectedKey={undefined}
+                          />
+                        </div>
+                      ) : null}
+                      <AppSidebarFooter />
+                    </>
+                  }
+                >
+                  {inSettings ? <SettingsBack /> : null}
+                  {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
+                  <NavigationMenu
+                    items={menuItems}
+                    label={navigationLabel}
+                    selectedKey={selectedKey}
+                  />
+                </AppSidebar>
+                <div className='flex min-w-0 flex-1 flex-col'>
+                  <LayoutHeader className='sticky top-0 z-40 justify-between gap-2'>
+                    <div className='flex h-full min-w-0 flex-1 items-center gap-3'>
+                      <AppSidebarToggle />
+                      <div className='h-5 w-px shrink-0 bg-border' />
+                      <div
+                        ref={setHeaderMainHost}
+                        className={cn(
+                          'flex h-full min-w-0 flex-1 items-center gap-2',
+                          !hasCustomHeaderMain && 'hidden',
+                        )}
+                      />
+                      {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
+                      {!hasCustomHeaderMain ? (
+                        <Breadcrumbs denied={denied} />
+                      ) : null}
                     </div>
-                  </main>
-                  <AppAsideOutlet />
+                    <div className='flex shrink-0 items-center gap-2'>
+                      <div
+                        ref={setHeaderActionsHost}
+                        className='flex shrink-0 items-center gap-2'
+                      />
+                      <HeaderActions />
+                    </div>
+                  </LayoutHeader>
+                  {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
+            which take the width they need while the page narrows. */}
+                  <div className='relative flex min-h-0 flex-1'>
+                    <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
+                      {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+            moved by the page's scrolling nor stretched by its height. */}
+                      <div
+                        className={cn(
+                          'h-full',
+                          inDenseWorkspace
+                            ? 'overflow-hidden'
+                            : inMaterialsWorkspace
+                              ? 'overflow-y-auto lg:overflow-hidden'
+                              : 'overflow-y-auto',
+                        )}
+                      >
+                        <Background>
+                          <RememberSettingsReturn inSettings={inSettings} />
+                          <RouteLeaveBoundary hidden={loading}>
+                            <Outlet />
+                          </RouteLeaveBoundary>
+                        </Background>
+                      </div>
+                    </main>
+                    <AppAsideOutlet />
+                  </div>
                 </div>
-              </div>
-              {hasPersonalSettings && <PersonalSettingsDialog />}
-            </AppSidebarProvider>
+                {hasPersonalSettings && <PersonalSettingsDialog />}
+              </AppSidebarProvider>
+            </LayoutHeaderSlotProvider>
           </AccountGate>
         </PageBreadcrumbProvider>
       </RouteTreeProvider>

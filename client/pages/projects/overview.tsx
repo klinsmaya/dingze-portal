@@ -13,6 +13,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import { STAGES, nextAction, isEmployee } from '@dingze/shared';
 
+import { PageContainer } from '#components/page-container';
 import {
   LockedStepBadge,
   StatusBadge,
@@ -126,7 +127,7 @@ export default function ProjectOverviewPage() {
   };
 
   return (
-    <div className='mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-4 py-6 md:px-7'>
+    <PageContainer className='flex flex-col gap-5 space-y-0'>
       {canImport ? (
         <ImportDialog
           project={project}
@@ -293,7 +294,7 @@ export default function ProjectOverviewPage() {
           </Card>
         ))}
       </section>
-    </div>
+    </PageContainer>
   );
 }
 

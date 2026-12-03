@@ -23,8 +23,8 @@ export default function ResultsPage() {
       }
       className='flex w-full flex-col gap-0'
     >
-      <div className='sticky top-0 z-20 border-b bg-background shadow-[0_1px_0_var(--border)]'>
-        <div className='mx-auto flex w-full max-w-7xl flex-wrap items-end gap-x-6 gap-y-2 px-4 pt-4 md:px-6'>
+      <div className='sticky top-0 z-20 border-b bg-card/85 backdrop-blur-md shadow-[0_1px_0_var(--border)]'>
+        <div className='flex w-full flex-wrap items-end gap-x-6 gap-y-2 px-4 pt-4 sm:px-6 md:px-8'>
           <h1 className='pb-2 font-heading text-2xl font-bold text-brand'>
             成果
           </h1>
@@ -44,7 +44,7 @@ export default function ResultsPage() {
           </TabsList>
         </div>
       </div>
-      <div className='mx-auto w-full max-w-7xl p-4 md:p-6'>
+      <div className='w-full p-4 sm:p-6 md:p-8'>
         <TabsContent value='deliver'>
           <DeliveryPage embedded part='deliver' />
         </TabsContent>

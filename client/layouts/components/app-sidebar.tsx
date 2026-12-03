@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
+  useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -38,15 +39,35 @@ import { AppBrand } from './app-brand.js';
  */
 export function AppSidebarProvider({
   children,
+  compactScope = null,
 }: {
   readonly children: ReactNode;
+  /**
+   * When set (e.g. dense 3-column project workspace scope), start the desktop sidebar in
+   * icon-rail mode while preserving the user's global sidebar preference outside it.
+   */
+  readonly compactScope?: string | null;
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
+  const [compactOverride, setCompactOverride] = useState<{
+    readonly scope: string;
+    readonly open: boolean;
+  } | null>(null);
   useSuppressSidebarShortcut();
+  const open = compactScope
+    ? compactOverride?.scope === compactScope
+      ? compactOverride.open
+      : false
+    : !collapsed;
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (compactScope)
+      setCompactOverride({ scope: compactScope, open: nextOpen });
+    else setCollapsed(!nextOpen);
+  };
   return (
     <SidebarProvider
-      open={!collapsed}
-      onOpenChange={(open) => setCollapsed(!open)}
+      open={open}
+      onOpenChange={handleOpenChange}
       className='h-svh bg-background'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
@@ -102,7 +123,7 @@ export function AppSidebar({
   }, [isMobile, openMobile, setOpenMobile]);
 
   const header = (
-    <SidebarHeader className='h-16 shrink-0 flex-row items-center justify-between border-b border-sidebar-border px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
+    <SidebarHeader className='h-14 shrink-0 flex-row items-center justify-between border-b-2 border-gold/65 px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
       <AppBrand compact={state === 'collapsed' && !isMobile} />
       {isMobile ? (
         <Button

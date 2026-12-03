@@ -10,6 +10,11 @@ import {
   useParams,
 } from 'react-router';
 
+import { useLayoutHeaderSlot } from '../../layouts/header-slot.js';
+import {
+  LayoutHeaderActionsPortal,
+  LayoutHeaderMainPortal,
+} from '../../layouts/components/layout-header-portal.js';
 import { UserMenu as UserDropdown } from '../../layouts/components/user-menu.js';
 import { NotificationBell } from '#components/dingze/notification-bell';
 import { ErrorAlert } from '#components/dingze/motion';
@@ -136,19 +141,22 @@ function ProjectSwitcher({
   const selfEnterprise = useSelfProjectEnterprise();
   if (projects.length < 2 && !selfEnterprise)
     return (
-      <div className='flex min-w-0 max-w-[20rem] items-center' title={label}>
+      <div
+        className='flex min-w-0 max-w-[16rem] items-center xl:max-w-[20rem]'
+        title={label}
+      >
         {title}
       </div>
     );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className='group/switcher flex min-w-0 max-w-[20rem] items-center gap-1 rounded-md px-1.5 py-1 transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10'
+        className='group/switcher flex min-w-0 max-w-[16rem] items-center gap-1 rounded-md px-1.5 py-1 text-foreground transition-colors duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted xl:max-w-[20rem]'
         aria-label='切换项目'
         title={`${label}（切换项目）`}
       >
         {title}
-        <ChevronDown className='size-3.5 shrink-0 text-band-muted transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-popup-open/switcher:rotate-180' />
+        <ChevronDown className='size-3.5 shrink-0 text-muted-foreground transition-transform duration-(--duration-normal) ease-(--ease-out) group-data-popup-open/switcher:rotate-180' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-72'>
         <DropdownMenuGroup>
@@ -195,8 +203,8 @@ function ProjectSwitcher({
   );
 }
 
-/** 所有项目页同一条顶栏：品牌 · 项目切换 · 待办 / 定责 / 资料 / 成果 · 角色、成员、通知、头像。 */
-function ProjectTopbar({
+/** 项目顶栏主体（项目切换 + 阶段导航）与右侧扩展（角色、成员、侧栏开关），默认嵌入应用统一顶栏。 */
+function ProjectHeaderContent({
   projectId,
   projects,
   projectRole,
@@ -213,6 +221,7 @@ function ProjectTopbar({
   artifacts: ArtifactOverview[];
   setSlotActions?: (el: HTMLElement | null) => void;
 }) {
+  const headerSlot = useLayoutHeaderSlot();
   const parts = useLocation().pathname.split('/');
   const section = parts[3] || 'overview';
   const consulting = !(
@@ -228,25 +237,9 @@ function ProjectTopbar({
     ? (ARTIFACTS.find((a) => a.code === code)?.stage ?? null)
     : section;
   const home = brandHome(useSystemRoles().roles, projectId);
-  return (
-    <header
-      className='flex h-14 shrink-0 items-center gap-3 border-b-2 border-gold px-3 text-band-foreground md:px-4'
-      style={{ background: 'var(--band)' }}
-    >
-      <Link
-        to={home.to}
-        aria-label={`返回${home.label}`}
-        title={home.label}
-        className='flex shrink-0 items-center gap-2 rounded-lg pr-1 transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-white/10 active:scale-[0.98]'
-      >
-        <span className='flex size-9 items-center justify-center rounded-lg border border-white/25 font-heading text-lg font-bold text-gold'>
-          责
-        </span>
-        <span className='hidden font-heading text-[15px] font-bold tracking-wide xl:inline'>
-          自驱战略
-        </span>
-      </Link>
-      <span aria-hidden className='hidden h-5 w-px bg-white/25 xl:block' />
+
+  const mainNav = (
+    <>
       <ProjectSwitcher
         projectId={projectId}
         projects={projects}
@@ -254,22 +247,20 @@ function ProjectTopbar({
       />
       <nav
         aria-label='项目导航'
-        className='ml-2 flex h-full min-w-0 items-stretch overflow-x-auto'
+        className='ml-1 flex h-full min-w-0 items-stretch overflow-x-auto'
       >
         {nav.map((item) => {
           const active = item.key === activeKey;
           const className = cn(
-            'flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pt-0.5 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy)',
+            'flex shrink-0 items-center gap-1.5 border-b-2 px-2 pt-0.5 text-sm transition-colors duration-(--duration-fast) ease-(--ease-snappy) xl:px-2.5',
             active
-              ? 'border-gold font-bold text-band-foreground'
+              ? 'border-primary font-bold text-brand dark:text-foreground'
               : item.locked
                 ? cn(
-                    'border-transparent text-band-muted/60',
-                    item.gate
-                      ? 'hover:text-band-foreground'
-                      : 'cursor-not-allowed',
+                    'border-transparent text-muted-foreground/60',
+                    item.gate ? 'hover:text-foreground' : 'cursor-not-allowed',
                   )
-                : 'border-transparent text-band-muted hover:text-band-foreground',
+                : 'border-transparent text-muted-foreground hover:text-foreground',
           );
           const inner = (
             <>
@@ -281,10 +272,10 @@ function ProjectTopbar({
                     item.done
                       ? 'border-gold bg-gold text-[#0c3d52]'
                       : active
-                        ? 'border-gold text-gold'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : item.locked
-                          ? 'border-white/25'
-                          : 'border-white/40',
+                          ? 'border-border text-muted-foreground/70'
+                          : 'border-border text-muted-foreground',
                   )}
                 >
                   {item.done ? <Check className='size-3' /> : item.no}
@@ -322,29 +313,67 @@ function ProjectTopbar({
           );
         })}
       </nav>
+    </>
+  );
+
+  const rightExtras = (
+    <>
+      {projectRole ? (
+        <span className='hidden rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground 2xl:inline'>
+          {PROJECT_ROLE_LABELS[projectRole]}
+        </span>
+      ) : null}
+      {team.length ? (
+        <div className='hidden -space-x-1.5 xl:flex' aria-label='项目成员'>
+          {team.slice(0, 5).map((m) => (
+            <span
+              key={m.userId}
+              title={`${m.nickname} · ${PROJECT_ROLE_LABELS[m.projectRole as keyof typeof PROJECT_ROLE_LABELS] ?? ''}`}
+              className='flex size-7 items-center justify-center rounded-full border-2 border-card bg-accent text-xs font-bold text-accent-foreground'
+            >
+              {m.nickname.slice(0, 1)}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {setSlotActions ? (
+        <div ref={setSlotActions} className='flex items-center' />
+      ) : null}
+    </>
+  );
+
+  if (headerSlot) {
+    return (
+      <>
+        <LayoutHeaderMainPortal>{mainNav}</LayoutHeaderMainPortal>
+        <LayoutHeaderActionsPortal>{rightExtras}</LayoutHeaderActionsPortal>
+      </>
+    );
+  }
+
+  return (
+    <header className='flex h-14 shrink-0 items-center gap-3 border-b-2 border-gold/65 bg-card/95 px-3 text-foreground backdrop-blur-xl md:px-4'>
+      <Link
+        to={home.to}
+        aria-label={`返回${home.label}`}
+        title={home.label}
+        className='flex shrink-0 items-center gap-2 rounded-lg pr-1 transition-[background-color,scale] duration-(--duration-fast) ease-(--ease-snappy) hover:bg-muted active:scale-[0.98]'
+      >
+        <span
+          aria-hidden
+          className='inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-gold/40 bg-brand font-heading text-lg font-bold text-gold shadow-xs dark:border-gold/30 dark:bg-gold dark:text-brand-foreground'
+        >
+          责
+        </span>
+        <span className='hidden font-heading text-[15px] font-bold tracking-wide text-brand dark:text-foreground xl:inline'>
+          自驱战略
+        </span>
+      </Link>
+      <span aria-hidden className='hidden h-5 w-px bg-border xl:block' />
+      {mainNav}
       <div className='ml-auto flex shrink-0 items-center gap-2.5'>
-        {projectRole ? (
-          <span className='hidden text-xs text-band-muted lg:inline'>
-            {PROJECT_ROLE_LABELS[projectRole]}
-          </span>
-        ) : null}
-        {team.length ? (
-          <div className='hidden -space-x-1.5 md:flex' aria-label='项目成员'>
-            {team.slice(0, 5).map((m) => (
-              <span
-                key={m.userId}
-                title={`${m.nickname} · ${PROJECT_ROLE_LABELS[m.projectRole as keyof typeof PROJECT_ROLE_LABELS] ?? ''}`}
-                className='flex size-7 items-center justify-center rounded-full border-2 border-[#0c3d52] bg-white/90 text-xs font-bold text-[#0c3d52]'
-              >
-                {m.nickname.slice(0, 1)}
-              </span>
-            ))}
-          </div>
-        ) : null}
-        <NotificationBell className='text-band-foreground hover:bg-white/10 hover:text-band-foreground' />
-        {setSlotActions ? (
-          <div ref={setSlotActions} className='flex items-center' />
-        ) : null}
+        {rightExtras}
+        <NotificationBell />
         <UserDropdown />
       </div>
     </header>
@@ -372,7 +401,7 @@ export default function ProjectLayout() {
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   if (atProjectRoot) return <Navigate to='overview' replace />;
   const topbar = (
-    <ProjectTopbar
+    <ProjectHeaderContent
       projectId={projectId}
       projects={projects ?? []}
       projectRole={overview.data?.projectRole ?? project?.projectRole}
@@ -385,7 +414,10 @@ export default function ProjectLayout() {
 
   if (inWorkspace) {
     return (
-      <div data-dingze-project className='flex h-svh flex-col overflow-hidden'>
+      <div
+        data-dingze-project
+        className='flex h-full min-h-0 flex-col overflow-hidden'
+      >
         {topbar}
         <div className='flex min-h-0 flex-1 flex-col'>
           {error ||
@@ -436,8 +468,8 @@ export default function ProjectLayout() {
     <div
       data-dingze-project
       className={cn(
-        'flex min-h-svh flex-col',
-        fillScreen && 'lg:h-svh lg:overflow-hidden',
+        'flex min-h-full flex-col',
+        fillScreen && 'lg:h-full lg:min-h-0 lg:overflow-hidden',
       )}
     >
       {topbar}
