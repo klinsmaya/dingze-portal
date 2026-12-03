@@ -1,11 +1,36 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { QueryClientContext } from '@tanstack/react-query';
-import { type PropsWithChildren, useContext } from 'react';
+import {
+  Component,
+  type PropsWithChildren,
+  type ReactNode,
+  useContext,
+} from 'react';
 import { useNavigate } from 'react-router';
 
 import { ChangePasswordForm } from '#components/dingze/change-password-form';
 import { Button } from '#components/ui/button';
 import { useAccountStatus } from '#lib/dingze/account-api';
+
+class MissingAuthBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { missing: boolean }
+> {
+  state = { missing: false };
+  static getDerivedStateFromError(error: unknown) {
+    if (
+      error instanceof Error &&
+      error.message.includes('AuthenticationProvider is not mounted')
+    ) {
+      return { missing: true };
+    }
+    throw error;
+  }
+  override render() {
+    if (this.state.missing) return this.props.fallback;
+    return this.props.children;
+  }
+}
 
 function ActiveAccountGate({ children }: PropsWithChildren) {
   const { client, session, refresh } = useAuthentication();
@@ -77,10 +102,15 @@ function ActiveAccountGate({ children }: PropsWithChildren) {
 /**
  * Post-login account status gate: blocks disabled accounts and forces initial-password
  * change before accessing business routes. Server independently enforces both rules.
- * Safely passes through in isolated shell unit tests mounted without QueryClientProvider.
+ * Safely passes through in isolated shell unit tests mounted without QueryClientProvider
+ * or AuthenticationProvider.
  */
 export function AccountGate({ children }: PropsWithChildren) {
   const queryClient = useContext(QueryClientContext);
   if (!queryClient) return children;
-  return <ActiveAccountGate>{children}</ActiveAccountGate>;
+  return (
+    <MissingAuthBoundary fallback={children}>
+      <ActiveAccountGate>{children}</ActiveAccountGate>
+    </MissingAuthBoundary>
+  );
 }

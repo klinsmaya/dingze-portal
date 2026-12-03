@@ -99,7 +99,7 @@ export type RailStage = {
   /** 还没开启时：前面还差几张必做表没定版，以及第一张在哪。 */
   gate?: { to: string; count: number };
 };
-export type RailStats = { ready: number; review: number };
+export type RailStats = { ready: number; review: number; confirm?: number };
 
 const CHEVRON = [
   'polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%)',
@@ -373,6 +373,7 @@ export function RouteRail({
                 {stage.locked} / {stage.gateTotal}
                 {stats.ready ? ` · ${stats.ready} 张可提交` : ''}
                 {stats.review ? ` · ${stats.review} 张待复核` : ''}
+                {stats.confirm ? ` · ${stats.confirm} 张待确认` : ''}
               </div>
               <div
                 className='mt-1.5 h-1 overflow-hidden rounded-full bg-muted'

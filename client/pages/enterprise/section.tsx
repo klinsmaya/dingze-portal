@@ -1,6 +1,7 @@
 import { Building2 } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
+import { PageContainer } from '#components/page-container';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import {
   Empty,
@@ -41,44 +42,54 @@ export function EnterpriseSection({
   const error = enterprises.error ?? detail.error;
   if (error) {
     return (
-      <Alert variant='destructive'>
-        <AlertTitle>企业信息加载失败</AlertTitle>
-        <AlertDescription>{errorMessage(error)}</AlertDescription>
-      </Alert>
+      <PageContainer>
+        <Alert variant='destructive'>
+          <AlertTitle>企业信息加载失败</AlertTitle>
+          <AlertDescription>{errorMessage(error)}</AlertDescription>
+        </Alert>
+      </PageContainer>
     );
   }
   if (enterprises.isLoading || (enterpriseId && !detail.data))
-    return <Skeleton className='h-96 rounded-xl' />;
+    return (
+      <PageContainer>
+        <Skeleton className='h-96 rounded-xl' />
+      </PageContainer>
+    );
   if (!detail.data) {
     return (
-      <Empty className='border bg-card'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <Building2 />
-          </EmptyMedia>
-          <EmptyTitle>没有可管理的企业</EmptyTitle>
-          <EmptyDescription>
-            请联系咨询机构的运营管理员确认你的企业管理员身份。
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <PageContainer>
+        <Empty className='border bg-card'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <Building2 />
+            </EmptyMedia>
+            <EmptyTitle>没有可管理的企业</EmptyTitle>
+            <EmptyDescription>
+              请联系咨询机构的运营管理员确认你的企业管理员身份。
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </PageContainer>
     );
   }
   const open = params.get('open');
   return (
-    <div className='flex flex-col gap-6'>
-      <OpsPageHeader title={TITLES[section]} />
-      {section === 'members' ? (
-        <StaffTab
-          detail={detail.data}
-          asOps={false}
-          open={open === 'create' || open === 'bulk' ? open : null}
-        />
-      ) : null}
-      {section === 'consultants' ? (
-        <ConsultantsTab detail={detail.data} asOps={false} />
-      ) : null}
-      {section === 'invites' ? <InvitesTab detail={detail.data} /> : null}
-    </div>
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <OpsPageHeader title={TITLES[section]} />
+        {section === 'members' ? (
+          <StaffTab
+            detail={detail.data}
+            asOps={false}
+            open={open === 'create' || open === 'bulk' ? open : null}
+          />
+        ) : null}
+        {section === 'consultants' ? (
+          <ConsultantsTab detail={detail.data} asOps={false} />
+        ) : null}
+        {section === 'invites' ? <InvitesTab detail={detail.data} /> : null}
+      </div>
+    </PageContainer>
   );
 }

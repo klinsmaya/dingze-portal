@@ -1309,7 +1309,7 @@ export function CoachPanel({
                   variant='outline'
                   className='self-start'
                   nativeButton={false}
-                  render={<Link to='/settings/agents/services' />}
+                  render={<Link to='/settings/models' />}
                 >
                   <Settings className='size-3.5' /> 前往系统设置配置模型服务
                 </Button>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
+import { PageContainer } from '#components/page-container';
 import { ErrorAlert } from '#components/dingze/motion';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -93,176 +94,183 @@ export default function TeamPage() {
     );
 
   return (
-    <div className='flex flex-col gap-6'>
-      <OpsPageHeader
-        title='咨询团队'
-        actions={
-          <Button onClick={() => setCreating(true)}>
-            <UserPlus /> 开通账号
-          </Button>
-        }
-      />
-
-      <FilterGroup
-        value={filter}
-        onChange={setFilter}
-        className='self-start'
-        aria-label='按系统角色筛选'
-      >
-        <FilterItem value='all'>全部</FilterItem>
-        {TEAM_ROLES.map((r) => (
-          <FilterItem key={r} value={r}>
-            {SYSTEM_ROLE_LABELS[r]}
-          </FilterItem>
-        ))}
-      </FilterGroup>
-
-      {users.error ? (
-        <ErrorAlert
-          title='账号加载失败'
-          description={errorMessage(users.error)}
-          retrying={users.isFetching}
-          onRetry={() => void users.refetch()}
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <OpsPageHeader
+          title='咨询团队'
+          actions={
+            <Button onClick={() => setCreating(true)}>
+              <UserPlus /> 开通账号
+            </Button>
+          }
         />
-      ) : users.isLoading ? (
-        <Skeleton className='h-48 rounded-xl' />
-      ) : (
-        <div className='overflow-hidden rounded-xl border bg-card'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>姓名</TableHead>
-                <TableHead>系统角色</TableHead>
-                <TableHead className='hidden md:table-cell'>联系方式</TableHead>
-                <TableHead className='text-right'>操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {team.length === 0 ? (
+
+        <FilterGroup
+          value={filter}
+          onChange={setFilter}
+          className='self-start'
+          aria-label='按系统角色筛选'
+        >
+          <FilterItem value='all'>全部</FilterItem>
+          {TEAM_ROLES.map((r) => (
+            <FilterItem key={r} value={r}>
+              {SYSTEM_ROLE_LABELS[r]}
+            </FilterItem>
+          ))}
+        </FilterGroup>
+
+        {users.error ? (
+          <ErrorAlert
+            title='账号加载失败'
+            description={errorMessage(users.error)}
+            retrying={users.isFetching}
+            onRetry={() => void users.refetch()}
+          />
+        ) : users.isLoading ? (
+          <Skeleton className='h-48 rounded-xl' />
+        ) : (
+          <div className='overflow-hidden rounded-xl border bg-card'>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    className='py-8 text-center text-muted-foreground'
-                  >
-                    暂无账号
-                  </TableCell>
+                  <TableHead>姓名</TableHead>
+                  <TableHead>系统角色</TableHead>
+                  <TableHead className='hidden md:table-cell'>
+                    联系方式
+                  </TableHead>
+                  <TableHead className='text-right'>操作</TableHead>
                 </TableRow>
-              ) : (
-                team.map((user) => (
-                  <TableRow
-                    key={user.id}
-                    className={
-                      user.disabled ? 'text-muted-foreground' : undefined
-                    }
-                  >
-                    <TableCell>
-                      <div className='flex flex-wrap items-center gap-2 font-medium'>
-                        {user.nickname || user.username}
-                        {user.disabled ? (
-                          <Badge variant='outline'>已停用</Badge>
-                        ) : null}
-                      </div>
-                      <div className='text-xs text-muted-foreground'>
-                        {user.username}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className='flex flex-wrap gap-1'>
-                        {user.roles.map((r) => (
-                          <Badge key={r} variant='outline'>
-                            {SYSTEM_ROLE_LABELS[r]}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell className='hidden text-sm text-muted-foreground md:table-cell'>
-                      {[user.phone, user.email].filter(Boolean).join(' · ') ||
-                        '—'}
-                    </TableCell>
-                    <TableCell className='text-right'>
-                      <ConfirmAction
-                        trigger={
-                          <Button variant='ghost' size='sm'>
-                            <KeyRound /> 重置密码
-                          </Button>
-                        }
-                        title={`重置 ${user.nickname || user.username} 的密码？`}
-                        description='原密码立即失效，新密码只显示一次。'
-                        confirmLabel='重置'
-                        onConfirm={() => resetPassword(user)}
-                      />
-                      {canDisable(user) ? (
-                        <ConfirmAction
-                          trigger={
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              className={
-                                user.disabled
-                                  ? undefined
-                                  : 'text-destructive hover:text-destructive'
-                              }
-                            >
-                              {user.disabled ? <CirclePlay /> : <Ban />}{' '}
-                              {user.disabled ? '恢复' : '停用'}
-                            </Button>
-                          }
-                          title={
-                            user.disabled
-                              ? `恢复 ${user.nickname || user.username} 的账号？`
-                              : `停用 ${user.nickname || user.username} 的账号？`
-                          }
-                          description={
-                            user.disabled
-                              ? '恢复后可以照常登录，原来分派的项目都还在。'
-                              : '停用后不能登录；账号、批注和分派的项目都保留，随时可以恢复。'
-                          }
-                          confirmLabel={user.disabled ? '恢复' : '停用'}
-                          destructive={!user.disabled}
-                          onConfirm={() =>
-                            setDisabled.mutateAsync(
-                              { userId: user.id, disabled: !user.disabled },
-                              {
-                                onSuccess: () =>
-                                  toast.success(
-                                    user.disabled ? '已恢复' : '已停用',
-                                  ),
-                                onError: (error) =>
-                                  toast.error(errorMessage(error)),
-                              },
-                            )
-                          }
-                        />
-                      ) : null}
+              </TableHeader>
+              <TableBody>
+                {team.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className='py-8 text-center text-muted-foreground'
+                    >
+                      暂无账号
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                ) : (
+                  team.map((user) => (
+                    <TableRow
+                      key={user.id}
+                      className={
+                        user.disabled ? 'text-muted-foreground' : undefined
+                      }
+                    >
+                      <TableCell>
+                        <div className='flex flex-wrap items-center gap-2 font-medium'>
+                          {user.nickname || user.username}
+                          {user.disabled ? (
+                            <Badge variant='outline'>已停用</Badge>
+                          ) : null}
+                        </div>
+                        <div className='text-xs text-muted-foreground'>
+                          {user.username}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className='flex flex-wrap gap-1'>
+                          {user.roles.map((r) => (
+                            <Badge key={r} variant='outline'>
+                              {SYSTEM_ROLE_LABELS[r]}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className='hidden text-sm text-muted-foreground md:table-cell'>
+                        {[user.phone, user.email].filter(Boolean).join(' · ') ||
+                          '—'}
+                      </TableCell>
+                      <TableCell className='text-right'>
+                        <ConfirmAction
+                          trigger={
+                            <Button variant='ghost' size='sm'>
+                              <KeyRound /> 重置密码
+                            </Button>
+                          }
+                          title={`重置 ${user.nickname || user.username} 的密码？`}
+                          description='原密码立即失效，新密码只显示一次。'
+                          confirmLabel='重置'
+                          onConfirm={() => resetPassword(user)}
+                        />
+                        {canDisable(user) ? (
+                          <ConfirmAction
+                            trigger={
+                              <Button
+                                variant='ghost'
+                                size='sm'
+                                className={
+                                  user.disabled
+                                    ? undefined
+                                    : 'text-destructive hover:text-destructive'
+                                }
+                              >
+                                {user.disabled ? <CirclePlay /> : <Ban />}{' '}
+                                {user.disabled ? '恢复' : '停用'}
+                              </Button>
+                            }
+                            title={
+                              user.disabled
+                                ? `恢复 ${user.nickname || user.username} 的账号？`
+                                : `停用 ${user.nickname || user.username} 的账号？`
+                            }
+                            description={
+                              user.disabled
+                                ? '恢复后可以照常登录，原来分派的项目都还在。'
+                                : '停用后不能登录；账号、批注和分派的项目都保留，随时可以恢复。'
+                            }
+                            confirmLabel={user.disabled ? '恢复' : '停用'}
+                            destructive={!user.disabled}
+                            onConfirm={() =>
+                              setDisabled.mutateAsync(
+                                { userId: user.id, disabled: !user.disabled },
+                                {
+                                  onSuccess: () =>
+                                    toast.success(
+                                      user.disabled ? '已恢复' : '已停用',
+                                    ),
+                                  onError: (error) =>
+                                    toast.error(errorMessage(error)),
+                                },
+                              )
+                            }
+                          />
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
-      <CreateAccountDialog
-        open={creating}
-        onOpenChange={setCreatingWithUrl}
-        title='开通咨询团队账号'
-        description={
-          isConsultAdmin
-            ? '咨询管理员可以开通全部三类账号。'
-            : '运营管理员可以开通咨询师账号。'
-        }
-        roles={creatableRoles}
-        onCreated={(account) =>
-          setIssued({
-            username: account.user.username,
-            nickname: account.user.nickname,
-            password: account.initialPassword,
-            reason: 'created',
-          })
-        }
-      />
-      <AccountPasswordDialog issued={issued} onClose={() => setIssued(null)} />
-    </div>
+        <CreateAccountDialog
+          open={creating}
+          onOpenChange={setCreatingWithUrl}
+          title='开通咨询团队账号'
+          description={
+            isConsultAdmin
+              ? '咨询管理员可以开通全部三类账号。'
+              : '运营管理员可以开通咨询师账号。'
+          }
+          roles={creatableRoles}
+          onCreated={(account) =>
+            setIssued({
+              username: account.user.username,
+              nickname: account.user.nickname,
+              password: account.initialPassword,
+              reason: 'created',
+            })
+          }
+        />
+        <AccountPasswordDialog
+          issued={issued}
+          onClose={() => setIssued(null)}
+        />
+      </div>
+    </PageContainer>
   );
 }

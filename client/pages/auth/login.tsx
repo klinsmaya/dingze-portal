@@ -41,12 +41,13 @@ export default function LoginPage(): ReactElement {
                 footer={
                   <div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm'>
                     <Link to='/trial'>{t('dingze.auth.freeTrial')}</Link>
-                    <Link to='/register'>
-                      {t('dingze.auth.inviteRegister')}
-                    </Link>
                     {signUpAvailable ? (
                       <Link to='/register'>{t('auth.signUp')}</Link>
-                    ) : null}
+                    ) : (
+                      <Link to='/register'>
+                        {t('dingze.auth.inviteRegister')}
+                      </Link>
+                    )}
                   </div>
                 }
                 forgotPasswordLink={

@@ -1194,9 +1194,8 @@ function Workspace({ code }: { code: string }) {
   );
   const railStats = {
     ready: inStage.filter((a) => a.status === 'step_done').length,
-    review: inStage.filter(
-      (a) => a.status === 'in_review' || a.status === 'pending_confirm',
-    ).length,
+    review: inStage.filter((a) => a.status === 'in_review').length,
+    confirm: inStage.filter((a) => a.status === 'pending_confirm').length,
   };
   const currentSub = route.current?.subs.find((x) => x.current);
   const crumbs = [

@@ -1,4 +1,5 @@
-import { copyText } from '@nocobase/app-client';
+import { copyText, usePageBreadcrumb } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
   ARTIFACTS,
   SERVICE_LABELS,
@@ -20,6 +21,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
+import { PageContainer } from '#components/page-container';
 import { StatusDot } from '#components/dingze/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
@@ -66,8 +68,13 @@ const plain = (code: string) =>
   ARTIFACTS.find((a) => a.code === code)?.plain ?? code;
 
 export default function CampDetailPage() {
+  const { t } = useTranslation();
   const campId = Number(useParams().campId);
   const detail = useCampDetail(campId);
+  usePageBreadcrumb([
+    { label: t('dingze.nav.opsCamps'), to: '/ops/camps' },
+    { label: detail.data?.camp.name ?? `#${campId}` },
+  ]);
   const [params, setParams] = useSearchParams();
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '')
     ? (params.get('tab') as Tab)
@@ -94,133 +101,142 @@ export default function CampDetailPage() {
   );
   if (detail.error)
     return (
-      <div className='flex flex-col gap-4'>
-        {back}
-        <Alert variant='destructive'>
-          <AlertTitle>批次加载失败</AlertTitle>
-          <AlertDescription>{errorMessage(detail.error)}</AlertDescription>
-        </Alert>
-      </div>
+      <PageContainer>
+        <div className='flex flex-col gap-4'>
+          {back}
+          <Alert variant='destructive'>
+            <AlertTitle>批次加载失败</AlertTitle>
+            <AlertDescription>{errorMessage(detail.error)}</AlertDescription>
+          </Alert>
+        </div>
+      </PageContainer>
     );
-  if (!detail.data) return <Skeleton className='h-64 rounded-xl' />;
+  if (!detail.data)
+    return (
+      <PageContainer>
+        <Skeleton className='h-64 rounded-xl' />
+      </PageContainer>
+    );
   const { camp, projects } = detail.data;
 
   return (
-    <div className='flex flex-col gap-5'>
-      {back}
-      <OpsPageHeader
-        title={
-          <span className='flex flex-wrap items-center gap-3'>
-            {camp.name}
-            <Badge
-              variant={
-                camp.status === 'running'
-                  ? 'default'
-                  : camp.status === 'closed'
-                    ? 'secondary'
-                    : 'outline'
-              }
-            >
-              {CAMP_STATUS_LABELS[camp.status]}
-            </Badge>
-            <span className='text-sm font-normal text-muted-foreground'>
-              {[
-                camp.startDate &&
-                  `${camp.startDate}${camp.endDate ? ` ～ ${camp.endDate}` : ''}`,
-                camp.location,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+    <PageContainer>
+      <div className='flex flex-col gap-5'>
+        {back}
+        <OpsPageHeader
+          title={
+            <span className='flex flex-wrap items-center gap-3'>
+              {camp.name}
+              <Badge
+                variant={
+                  camp.status === 'running'
+                    ? 'default'
+                    : camp.status === 'closed'
+                      ? 'secondary'
+                      : 'outline'
+                }
+              >
+                {CAMP_STATUS_LABELS[camp.status]}
+              </Badge>
+              <span className='text-sm font-normal text-muted-foreground'>
+                {[
+                  camp.startDate &&
+                    `${camp.startDate}${camp.endDate ? ` ～ ${camp.endDate}` : ''}`,
+                  camp.location,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <Badge variant='outline' className='font-normal tabular-nums'>
+                {projects.length} 家企业 · 营前就绪{' '}
+                {projects.filter(ready).length} 家
+              </Badge>
             </span>
-            <Badge variant='outline' className='font-normal tabular-nums'>
-              {projects.length} 家企业 · 营前就绪{' '}
-              {projects.filter(ready).length} 家
-            </Badge>
-          </span>
-        }
-        actions={
-          <>
-            <Button variant='outline' onClick={() => setEditing(true)}>
-              <Pencil /> 编辑批次
-            </Button>
-            {camp.status !== 'closed' ? (
-              <>
-                <Button variant='outline' onClick={() => setAttaching(true)}>
-                  <Plus /> 编入已有项目
-                </Button>
-                <Button onClick={() => setEnrolling(true)}>
-                  <Building2 /> 批量加企业
-                </Button>
-              </>
-            ) : null}
-          </>
-        }
-      />
-
-      <Tabs
-        value={tab}
-        onValueChange={(v) =>
-          setParams(v === 'prep' ? {} : { tab: String(v) }, { replace: true })
-        }
-      >
-        <TabsList>
-          <TabsTrigger value='prep'>营前准备</TabsTrigger>
-          <TabsTrigger value='site'>现场看板</TabsTrigger>
-          <TabsTrigger value='close'>结营</TabsTrigger>
-        </TabsList>
-        <TabsContent value='prep' className='pt-3'>
-          <PrepTab
-            camp={camp}
-            projects={projects}
-            onAccounts={setAccountsFor}
-          />
-        </TabsContent>
-        <TabsContent value='site' className='pt-3'>
-          <SiteTab
-            camp={camp}
-            projects={projects}
-            onEdit={() => setEditing(true)}
-          />
-        </TabsContent>
-        <TabsContent value='close' className='pt-3'>
-          <CloseTab
-            key={projects.map((p) => `${p.id}:${p.service}`).join(',')}
-            camp={camp}
-            projects={projects}
-          />
-        </TabsContent>
-      </Tabs>
-
-      {editing ? (
-        <CampFormDialog open camp={camp} onClose={() => setEditing(false)} />
-      ) : null}
-      <CampEnrollDialog
-        open={enrolling}
-        onClose={() => setEnrolling(false)}
-        camp={camp}
-        onIssued={(rows) => setIssued({ title: '企业已开通', rows })}
-      />
-      <CampAttachDialog
-        open={attaching}
-        onClose={() => setAttaching(false)}
-        camp={camp}
-      />
-      {accountsFor ? (
-        <BulkAccountsDialog
-          open
-          title={`批量发账号 · ${accountsFor.enterprise.shortName}`}
-          enterpriseId={accountsFor.enterprise.id}
-          projects={[{ id: accountsFor.id, name: accountsFor.name }]}
-          onClose={() => setAccountsFor(null)}
-          onIssued={(rows) => setIssued({ title: '账号已开通', rows })}
+          }
+          actions={
+            <>
+              <Button variant='outline' onClick={() => setEditing(true)}>
+                <Pencil /> 编辑批次
+              </Button>
+              {camp.status !== 'closed' ? (
+                <>
+                  <Button variant='outline' onClick={() => setAttaching(true)}>
+                    <Plus /> 编入已有项目
+                  </Button>
+                  <Button onClick={() => setEnrolling(true)}>
+                    <Building2 /> 批量加企业
+                  </Button>
+                </>
+              ) : null}
+            </>
+          }
         />
-      ) : null}
-      <IssuedListDialog
-        title={issued?.title ?? ''}
-        rows={issued?.rows ?? null}
-        onClose={() => setIssued(null)}
-      />
-    </div>
+
+        <Tabs
+          value={tab}
+          onValueChange={(v) =>
+            setParams(v === 'prep' ? {} : { tab: String(v) }, { replace: true })
+          }
+        >
+          <TabsList>
+            <TabsTrigger value='prep'>营前准备</TabsTrigger>
+            <TabsTrigger value='site'>现场看板</TabsTrigger>
+            <TabsTrigger value='close'>结营</TabsTrigger>
+          </TabsList>
+          <TabsContent value='prep' className='pt-3'>
+            <PrepTab
+              camp={camp}
+              projects={projects}
+              onAccounts={setAccountsFor}
+            />
+          </TabsContent>
+          <TabsContent value='site' className='pt-3'>
+            <SiteTab
+              camp={camp}
+              projects={projects}
+              onEdit={() => setEditing(true)}
+            />
+          </TabsContent>
+          <TabsContent value='close' className='pt-3'>
+            <CloseTab
+              key={projects.map((p) => `${p.id}:${p.service}`).join(',')}
+              camp={camp}
+              projects={projects}
+            />
+          </TabsContent>
+        </Tabs>
+
+        {editing ? (
+          <CampFormDialog open camp={camp} onClose={() => setEditing(false)} />
+        ) : null}
+        <CampEnrollDialog
+          open={enrolling}
+          onClose={() => setEnrolling(false)}
+          camp={camp}
+          onIssued={(rows) => setIssued({ title: '企业已开通', rows })}
+        />
+        <CampAttachDialog
+          open={attaching}
+          onClose={() => setAttaching(false)}
+          camp={camp}
+        />
+        {accountsFor ? (
+          <BulkAccountsDialog
+            open
+            title={`批量发账号 · ${accountsFor.enterprise.shortName}`}
+            enterpriseId={accountsFor.enterprise.id}
+            projects={[{ id: accountsFor.id, name: accountsFor.name }]}
+            onClose={() => setAccountsFor(null)}
+            onIssued={(rows) => setIssued({ title: '账号已开通', rows })}
+          />
+        ) : null}
+        <IssuedListDialog
+          title={issued?.title ?? ''}
+          rows={issued?.rows ?? null}
+          onClose={() => setIssued(null)}
+        />
+      </div>
+    </PageContainer>
   );
 }
 

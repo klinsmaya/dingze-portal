@@ -1,3 +1,5 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeft,
   CalendarClock,
@@ -13,6 +15,7 @@ import { EXPERT_TOPICS, type ExpertAction } from '@dingze/shared';
 
 import { useConfirm } from '#components/dingze/confirm';
 import { ErrorAlert } from '#components/dingze/motion';
+import { PageContainer } from '#components/page-container';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -302,131 +305,140 @@ function Actions({ request }: { request: ExpertRequestDetail }) {
 }
 
 export default function ExpertDetailPage() {
+  const { t } = useTranslation();
   const { requestId } = useParams();
   const request = useExpertRequest(Number(requestId) || 0);
   const r = request.data;
+  usePageBreadcrumb([
+    { label: t('dingze.nav.expert'), to: '/expert' },
+    { label: r?.title ?? `#${requestId ?? ''}` },
+  ]);
 
   return (
-    <div className='flex flex-col gap-6'>
-      <Link
-        to='/expert'
-        className='flex items-center gap-1 text-sm text-muted-foreground hover:text-brand'
-      >
-        <ArrowLeft className='size-4' /> 专家咨询
-      </Link>
-      {request.error ? (
-        <ErrorAlert
-          title='打不开这条咨询'
-          description={errorMessage(request.error)}
-          retrying={request.isFetching}
-          onRetry={() => void request.refetch()}
-        />
-      ) : request.isLoading || !r ? (
-        <Skeleton className='h-64 rounded-xl' />
-      ) : (
-        <>
-          <div className='flex flex-col gap-1'>
-            <div className='text-xs text-muted-foreground'>
-              {r.enterprise} · {r.projectName} ·{' '}
-              {EXPERT_TOPICS[r.topic] ?? r.topic}
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <Link
+          to='/expert'
+          className='flex items-center gap-1 text-sm text-muted-foreground hover:text-brand'
+        >
+          <ArrowLeft className='size-4' /> 专家咨询
+        </Link>
+        {request.error ? (
+          <ErrorAlert
+            title='打不开这条咨询'
+            description={errorMessage(request.error)}
+            retrying={request.isFetching}
+            onRetry={() => void request.refetch()}
+          />
+        ) : request.isLoading || !r ? (
+          <Skeleton className='h-64 rounded-xl' />
+        ) : (
+          <>
+            <div className='flex flex-col gap-1'>
+              <div className='text-xs text-muted-foreground'>
+                {r.enterprise} · {r.projectName} ·{' '}
+                {EXPERT_TOPICS[r.topic] ?? r.topic}
+              </div>
+              <h1 className='flex flex-wrap items-center gap-3 font-heading text-2xl font-bold text-brand'>
+                {r.title} <ExpertStatusBadge status={r.status} />
+              </h1>
+              <div className='text-xs text-muted-foreground'>
+                {r.applicant || '—'} 申请于 {formatTime(r.at)} · 专家：
+                {r.expert || '待分派'}
+                {r.scheduledAt
+                  ? ` · 沟通：${formatTime(r.scheduledAt)}${r.channel ? `（${r.channel}）` : ''}`
+                  : ''}
+              </div>
             </div>
-            <h1 className='flex flex-wrap items-center gap-3 font-heading text-2xl font-bold text-brand'>
-              {r.title} <ExpertStatusBadge status={r.status} />
-            </h1>
-            <div className='text-xs text-muted-foreground'>
-              {r.applicant || '—'} 申请于 {formatTime(r.at)} · 专家：
-              {r.expert || '待分派'}
-              {r.scheduledAt
-                ? ` · 沟通：${formatTime(r.scheduledAt)}${r.channel ? `（${r.channel}）` : ''}`
-                : ''}
-            </div>
-          </div>
 
-          <div
-            className={cn(
-              'grid gap-6',
-              Object.values(r.can).some(Boolean) &&
-                'lg:grid-cols-[minmax(0,1fr)_340px]',
-            )}
-          >
-            <div className='flex flex-col gap-4'>
-              <Section title='问题'>
-                <p className='text-sm whitespace-pre-wrap'>{r.question}</p>
-              </Section>
-              {r.opinion || r.minutes ? (
-                <Section title='专家意见' icon={<FileCheck2 />}>
-                  {r.opinion ? (
-                    <p className='rounded-lg border-l-4 border-gold bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap'>
-                      {r.opinion}
-                    </p>
-                  ) : null}
-                  {r.minutes ? (
-                    <div>
-                      <div className='mb-1 text-xs font-semibold text-muted-foreground'>
-                        会议纪要
+            <div
+              className={cn(
+                'grid gap-6',
+                Object.values(r.can).some(Boolean) &&
+                  'lg:grid-cols-[minmax(0,1fr)_340px]',
+              )}
+            >
+              <div className='flex flex-col gap-4'>
+                <Section title='问题'>
+                  <p className='text-sm whitespace-pre-wrap'>{r.question}</p>
+                </Section>
+                {r.opinion || r.minutes ? (
+                  <Section title='专家意见' icon={<FileCheck2 />}>
+                    {r.opinion ? (
+                      <p className='rounded-lg border-l-4 border-gold bg-muted/50 px-3 py-2 text-sm whitespace-pre-wrap'>
+                        {r.opinion}
+                      </p>
+                    ) : null}
+                    {r.minutes ? (
+                      <div>
+                        <div className='mb-1 text-xs font-semibold text-muted-foreground'>
+                          会议纪要
+                        </div>
+                        <p className='text-sm whitespace-pre-wrap'>
+                          {r.minutes}
+                        </p>
                       </div>
-                      <p className='text-sm whitespace-pre-wrap'>{r.minutes}</p>
+                    ) : null}
+                    <div className='text-xs text-muted-foreground'>
+                      给出于 {formatTime(r.answeredAt)}
                     </div>
-                  ) : null}
-                  <div className='text-xs text-muted-foreground'>
-                    给出于 {formatTime(r.answeredAt)}
-                  </div>
+                  </Section>
+                ) : null}
+                {r.status === 'closed' || r.status === 'cancelled' ? (
+                  <Section title={r.status === 'closed' ? '已关闭' : '已撤回'}>
+                    <p className='text-sm whitespace-pre-wrap text-muted-foreground'>
+                      {formatTime(r.closedAt)}
+                      {r.closeNote ? `：${r.closeNote}` : ''}
+                    </p>
+                  </Section>
+                ) : null}
+                <Section title={`授权查阅的定版成果（${r.citations.length}）`}>
+                  {r.citations.length === 0 ? (
+                    <p className='text-sm text-muted-foreground'>
+                      申请时没有引用成果。
+                    </p>
+                  ) : (
+                    r.citations.map((c) => (
+                      <details
+                        key={c.code}
+                        className='rounded-lg border px-3 py-2'
+                        open={r.citations.length === 1}
+                      >
+                        <summary className='cursor-pointer text-sm font-medium'>
+                          <span className='font-mono text-xs text-muted-foreground'>
+                            {c.code}
+                          </span>{' '}
+                          {c.name}
+                          <span className='ml-2 text-xs text-muted-foreground'>
+                            定版 v{c.rev}
+                          </span>
+                        </summary>
+                        <div className='mt-3'>
+                          {c.payload ? (
+                            <CitationTables
+                              code={c.code}
+                              payload={c.payload}
+                              upstream={r.upstream}
+                            />
+                          ) : (
+                            <p className='text-sm text-muted-foreground'>
+                              版本已不可用。
+                            </p>
+                          )}
+                        </div>
+                      </details>
+                    ))
+                  )}
                 </Section>
-              ) : null}
-              {r.status === 'closed' || r.status === 'cancelled' ? (
-                <Section title={r.status === 'closed' ? '已关闭' : '已撤回'}>
-                  <p className='text-sm whitespace-pre-wrap text-muted-foreground'>
-                    {formatTime(r.closedAt)}
-                    {r.closeNote ? `：${r.closeNote}` : ''}
-                  </p>
-                </Section>
-              ) : null}
-              <Section title={`授权查阅的定版成果（${r.citations.length}）`}>
-                {r.citations.length === 0 ? (
-                  <p className='text-sm text-muted-foreground'>
-                    申请时没有引用成果。
-                  </p>
-                ) : (
-                  r.citations.map((c) => (
-                    <details
-                      key={c.code}
-                      className='rounded-lg border px-3 py-2'
-                      open={r.citations.length === 1}
-                    >
-                      <summary className='cursor-pointer text-sm font-medium'>
-                        <span className='font-mono text-xs text-muted-foreground'>
-                          {c.code}
-                        </span>{' '}
-                        {c.name}
-                        <span className='ml-2 text-xs text-muted-foreground'>
-                          定版 v{c.rev}
-                        </span>
-                      </summary>
-                      <div className='mt-3'>
-                        {c.payload ? (
-                          <CitationTables
-                            code={c.code}
-                            payload={c.payload}
-                            upstream={r.upstream}
-                          />
-                        ) : (
-                          <p className='text-sm text-muted-foreground'>
-                            版本已不可用。
-                          </p>
-                        )}
-                      </div>
-                    </details>
-                  ))
-                )}
-              </Section>
+              </div>
+              <Actions
+                key={`${r.id}-${r.status}-${r.expertId ?? ''}`}
+                request={r}
+              />
             </div>
-            <Actions
-              key={`${r.id}-${r.status}-${r.expertId ?? ''}`}
-              request={r}
-            />
-          </div>
-        </>
-      )}
-    </div>
+          </>
+        )}
+      </div>
+    </PageContainer>
   );
 }

@@ -3,6 +3,7 @@ import { Fragment, useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
+import { AccountGate } from '#components/dingze/account-gate';
 import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
 
@@ -102,18 +103,20 @@ export function AppLayout({
 
   // Project workspaces (`/projects/:projectId/*`) render their own full-screen top bar and stage
   // navigation rail (see `client/pages/projects/project-layout.tsx`), so hide the outer sidebar
-  // while keeping the shared AppLayoutProviders and RouteTreeProvider intact.
+  // while keeping the shared AppLayoutProviders, RouteTreeProvider and AccountGate intact.
   const inProjectWorkspace = /^\/projects\/\d+(?:\/|$)/.test(pathname);
   if (inProjectWorkspace) {
     return (
       <AppLayoutProviders>
         <RouteTreeProvider routes={routes} access={access}>
           <PageBreadcrumbProvider>
-            <div className='flex h-svh min-w-0 flex-1 flex-col overflow-hidden'>
-              <RouteLeaveBoundary hidden={loading}>
-                <Outlet />
-              </RouteLeaveBoundary>
-            </div>
+            <AccountGate>
+              <div className='flex h-svh min-w-0 flex-1 flex-col overflow-hidden'>
+                <RouteLeaveBoundary hidden={loading}>
+                  <Outlet />
+                </RouteLeaveBoundary>
+              </div>
+            </AccountGate>
           </PageBreadcrumbProvider>
         </RouteTreeProvider>
       </AppLayoutProviders>
@@ -126,64 +129,66 @@ export function AppLayout({
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
-          <AppSidebarProvider>
-            <AppSidebar
-              label={navigationLabel}
-              footer={
-                <>
-                  {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                  {!inSettings && settingsEntry.length ? (
-                    <div className='shrink-0 border-t border-sidebar-border'>
-                      <NavigationMenu
-                        items={settingsEntry}
-                        label={t('settings.title')}
-                        selectedKey={undefined}
-                      />
-                    </div>
-                  ) : null}
-                  <AppSidebarFooter />
-                </>
-              }
-            >
-              {inSettings ? <SettingsBack /> : null}
-              {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
-              <NavigationMenu
-                items={menuItems}
+          <AccountGate>
+            <AppSidebarProvider>
+              <AppSidebar
                 label={navigationLabel}
-                selectedKey={selectedKey}
-              />
-            </AppSidebar>
-            <div className='flex min-w-0 flex-1 flex-col'>
-              <LayoutHeader className='sticky top-0 z-40 justify-between'>
-                <div className='flex min-w-0 items-center gap-3'>
-                  <AppSidebarToggle />
-                  <div className='h-5 w-px shrink-0 bg-border' />
-                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
-                  <Breadcrumbs denied={denied} />
-                </div>
-                <HeaderActions />
-              </LayoutHeader>
-              {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
-            which take the width they need while the page narrows. */}
-              <div className='relative flex min-h-0 flex-1'>
-                <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-                  <BrandWatermark className='-z-10' />
-                  {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
-            moved by the page's scrolling nor stretched by its height. */}
-                  <div className='h-full overflow-y-auto'>
-                    <Background>
-                      <RememberSettingsReturn inSettings={inSettings} />
-                      <RouteLeaveBoundary hidden={loading}>
-                        <Outlet />
-                      </RouteLeaveBoundary>
-                    </Background>
+                footer={
+                  <>
+                    {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                    {!inSettings && settingsEntry.length ? (
+                      <div className='shrink-0 border-t border-sidebar-border'>
+                        <NavigationMenu
+                          items={settingsEntry}
+                          label={t('settings.title')}
+                          selectedKey={undefined}
+                        />
+                      </div>
+                    ) : null}
+                    <AppSidebarFooter />
+                  </>
+                }
+              >
+                {inSettings ? <SettingsBack /> : null}
+                {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
+                <NavigationMenu
+                  items={menuItems}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                />
+              </AppSidebar>
+              <div className='flex min-w-0 flex-1 flex-col'>
+                <LayoutHeader className='sticky top-0 z-40 justify-between'>
+                  <div className='flex min-w-0 items-center gap-3'>
+                    <AppSidebarToggle />
+                    <div className='h-5 w-px shrink-0 bg-border' />
+                    {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
+                    <Breadcrumbs denied={denied} />
                   </div>
-                </main>
-                <AppAsideOutlet />
+                  <HeaderActions />
+                </LayoutHeader>
+                {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
+            which take the width they need while the page narrows. */}
+                <div className='relative flex min-h-0 flex-1'>
+                  <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
+                    <BrandWatermark className='-z-10' />
+                    {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+            moved by the page's scrolling nor stretched by its height. */}
+                    <div className='h-full overflow-y-auto'>
+                      <Background>
+                        <RememberSettingsReturn inSettings={inSettings} />
+                        <RouteLeaveBoundary hidden={loading}>
+                          <Outlet />
+                        </RouteLeaveBoundary>
+                      </Background>
+                    </div>
+                  </main>
+                  <AppAsideOutlet />
+                </div>
               </div>
-            </div>
-            {hasPersonalSettings && <PersonalSettingsDialog />}
-          </AppSidebarProvider>
+              {hasPersonalSettings && <PersonalSettingsDialog />}
+            </AppSidebarProvider>
+          </AccountGate>
         </PageBreadcrumbProvider>
       </RouteTreeProvider>
     </AppLayoutProviders>

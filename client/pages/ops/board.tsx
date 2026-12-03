@@ -9,6 +9,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
+import { PageContainer } from '#components/page-container';
 import { EmptyState } from '#components/dingze/empty-state';
 import { ErrorAlert } from '#components/dingze/motion';
 import { Badge } from '#components/ui/badge';
@@ -143,291 +144,298 @@ export default function OpsBoardPage() {
   const backlogTotal = all.reduce((n, p) => n + backlogCount(p), 0);
 
   return (
-    <div className='flex flex-col gap-6'>
-      <OpsPageHeader
-        title='运营看板'
-        actions={
-          <>
-            {pendingTotal ? (
-              <Button
-                variant='outline'
-                nativeButton={false}
-                render={
-                  <Link
-                    to={
-                      pending.length === 1
-                        ? `/ops/enterprises/${pending[0].id}?tab=invites`
-                        : '/ops/enterprises'
-                    }
-                  />
-                }
-              >
-                待审核 <Badge>{pendingTotal}</Badge>
-              </Button>
-            ) : null}
-            {adminless.length ? (
-              <Button
-                variant='outline'
-                nativeButton={false}
-                render={
-                  <Link
-                    to={
-                      adminless.length === 1
-                        ? `/ops/enterprises/${adminless[0].id}?tab=staff`
-                        : '/ops/enterprises'
-                    }
-                  />
-                }
-              >
-                没有管理员的企业{' '}
-                <Badge variant='destructive'>{adminless.length}</Badge>
-              </Button>
-            ) : null}
-            <Button
-              variant='outline'
-              nativeButton={false}
-              render={<Link to='/ops/team?open=create' />}
-            >
-              <UserPlus /> 开通咨询师账号
-            </Button>
-            <Button
-              nativeButton={false}
-              render={<Link to='/ops/enterprises?open=new' />}
-            >
-              <Plus /> 开通企业
-            </Button>
-          </>
-        }
-      />
-
-      {board.error ? (
-        <ErrorAlert
-          title='看板加载失败'
-          description={errorMessage(board.error)}
-          retrying={board.isFetching}
-          onRetry={() => void board.refetch()}
-        />
-      ) : board.isLoading ? (
-        <Skeleton className='h-64 rounded-xl' />
-      ) : (
-        <>
-          <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-            {(() => {
-              const disabledEnterprises =
-                board.data?.enterprises.filter((e) => e.status !== 'active')
-                  .length ?? 0;
-              return (
-                <Stat
-                  icon={<Building2 />}
-                  label='企业'
-                  value={number.format(board.data?.enterprises.length ?? 0)}
-                  hint={
-                    disabledEnterprises > 0
-                      ? `停用 ${disabledEnterprises} 家`
-                      : undefined
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <OpsPageHeader
+          title='运营看板'
+          actions={
+            <>
+              {pendingTotal ? (
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={
+                        pending.length === 1
+                          ? `/ops/enterprises/${pending[0].id}?tab=invites`
+                          : '/ops/enterprises'
+                      }
+                    />
                   }
-                />
-              );
-            })()}
-            <Stat
-              icon={<FolderKanban />}
-              label='项目'
-              value={number.format(all.length)}
-              hint={`已完成三阶段 ${all.filter((p) => p.stages.every((s) => s.total && s.locked === s.total)).length} 个`}
-            />
-            <Stat
-              icon={<MessageSquareText />}
-              label='待办积压'
-              value={number.format(backlogTotal)}
-            />
-            <Stat
-              icon={<Bot />}
-              label='数字咨询师 · 近 30 天'
-              value={`${number.format(turns30)} 轮`}
-              hint={`约 ${tokens(tokens30)} Token`}
-            />
-          </div>
-
-          <div className='flex flex-wrap items-center gap-4'>
-            {(board.data?.enterprises.length ?? 0) > 1 ? (
-              <NativeSelect
-                size='sm'
-                aria-label='按企业筛选'
-                value={enterpriseId}
-                onChange={(e) => setEnterpriseId(e.target.value)}
-              >
-                <NativeSelectOption value=''>全部企业</NativeSelectOption>
-                {(board.data?.enterprises ?? []).map((e) => (
-                  <NativeSelectOption key={e.id} value={String(e.id)}>
-                    {e.shortName || e.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            ) : null}
-            {camps.data?.length ? (
-              <NativeSelect
-                size='sm'
-                aria-label='按训练营批次筛选'
-                value={campId}
-                onChange={(e) => setCampId(e.target.value)}
-              >
-                <NativeSelectOption value=''>全部批次</NativeSelectOption>
-                {camps.data.map((c) => (
-                  <NativeSelectOption key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            ) : null}
-            <label className='flex cursor-pointer items-center gap-2 text-sm'>
-              <Switch checked={onlyBacklog} onCheckedChange={setOnlyBacklog} />
-              只看有待办的项目
-            </label>
-            {enterpriseId || campId || onlyBacklog ? (
+                >
+                  待审核 <Badge>{pendingTotal}</Badge>
+                </Button>
+              ) : null}
+              {adminless.length ? (
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={
+                        adminless.length === 1
+                          ? `/ops/enterprises/${adminless[0].id}?tab=staff`
+                          : '/ops/enterprises'
+                      }
+                    />
+                  }
+                >
+                  没有管理员的企业{' '}
+                  <Badge variant='destructive'>{adminless.length}</Badge>
+                </Button>
+              ) : null}
               <Button
-                size='sm'
-                variant='ghost'
-                onClick={() => {
-                  setEnterpriseId('');
-                  setCampId('');
-                  setOnlyBacklog(false);
-                }}
+                variant='outline'
+                nativeButton={false}
+                render={<Link to='/ops/team?open=create' />}
               >
-                重置筛选
+                <UserPlus /> 开通咨询师账号
               </Button>
-            ) : null}
-          </div>
+              <Button
+                nativeButton={false}
+                render={<Link to='/ops/enterprises?open=new' />}
+              >
+                <Plus /> 开通企业
+              </Button>
+            </>
+          }
+        />
 
-          {projects.length === 0 ? (
-            <EmptyState
-              className='bg-card'
-              text={
-                all.length
-                  ? '没有符合筛选条件的项目。'
-                  : '还没有项目，在企业详情里创建项目后，这里会显示进度与用量。'
-              }
-              action={
-                all.length ? (
-                  <Button
-                    variant='outline'
-                    onClick={() => {
-                      setEnterpriseId('');
-                      setCampId('');
-                      setOnlyBacklog(false);
-                    }}
-                  >
-                    重置筛选
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className='overflow-x-auto rounded-xl border bg-card'>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>企业 / 项目</TableHead>
-                    <TableHead>阶段进度（P0 定版）</TableHead>
-                    <TableHead>待办</TableHead>
-                    <TableHead className='text-right'>咨询师 · 30 天</TableHead>
-                    <TableHead className='hidden text-right lg:table-cell'>
-                      累计
-                    </TableHead>
-                    <TableHead className='hidden md:table-cell'>
-                      最近活动
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {projects.map((p) => {
-                    const e = enterprises.get(p.enterpriseId);
-                    const last =
-                      [p.lastActivityAt, p.usage?.lastAt]
-                        .filter(Boolean)
-                        .sort()
-                        .pop() ?? null;
-                    return (
-                      <TableRow key={p.id} className='align-top'>
-                        <TableCell>
-                          <Link
-                            to={`/ops/enterprises/${p.enterpriseId}`}
-                            className='text-xs text-muted-foreground hover:text-brand hover:underline'
-                          >
-                            {e
-                              ? e.shortName || e.name
-                              : `企业 #${p.enterpriseId}`}
-                          </Link>
-                          {e && e.status !== 'active' ? (
-                            <Badge
-                              variant='outline'
-                              className='ml-1 font-normal'
-                            >
-                              已停用
-                            </Badge>
-                          ) : null}
-                          <div className='font-medium'>
-                            <Link
-                              to={`/projects/${p.id}/overview`}
-                              className='hover:text-brand hover:underline'
-                            >
-                              {p.name}
-                            </Link>
-                            <span className='ml-1 text-xs font-normal text-muted-foreground'>
-                              {p.year}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <StageBars stages={p.stages} />
-                        </TableCell>
-                        <TableCell>
-                          <Backlog backlog={p.backlog} />
-                        </TableCell>
-                        <TableCell className='text-right tabular-nums'>
-                          {p.usage?.turns30 ? (
-                            <>
-                              <div>{number.format(p.usage.turns30)} 轮</div>
-                              <div className='text-xs text-muted-foreground'>
-                                {tokens(p.usage.tokens30)} Token
-                              </div>
-                            </>
-                          ) : (
-                            <span className='text-xs text-muted-foreground'>
-                              —
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className='hidden text-right tabular-nums lg:table-cell'>
-                          {p.usage ? (
-                            <>
-                              <div>{number.format(p.usage.turns)} 轮</div>
-                              <div className='text-xs text-muted-foreground'>
-                                {tokens(p.usage.totalTokens)} Token ·{' '}
-                                {p.usage.users} 人
-                              </div>
-                            </>
-                          ) : (
-                            <span className='text-xs text-muted-foreground'>
-                              —
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className='hidden text-xs text-muted-foreground md:table-cell'>
-                          {formatTime(last)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+        {board.error ? (
+          <ErrorAlert
+            title='看板加载失败'
+            description={errorMessage(board.error)}
+            retrying={board.isFetching}
+            onRetry={() => void board.refetch()}
+          />
+        ) : board.isLoading ? (
+          <Skeleton className='h-64 rounded-xl' />
+        ) : (
+          <>
+            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+              {(() => {
+                const disabledEnterprises =
+                  board.data?.enterprises.filter((e) => e.status !== 'active')
+                    .length ?? 0;
+                return (
+                  <Stat
+                    icon={<Building2 />}
+                    label='企业'
+                    value={number.format(board.data?.enterprises.length ?? 0)}
+                    hint={
+                      disabledEnterprises > 0
+                        ? `停用 ${disabledEnterprises} 家`
+                        : undefined
+                    }
+                  />
+                );
+              })()}
+              <Stat
+                icon={<FolderKanban />}
+                label='项目'
+                value={number.format(all.length)}
+                hint={`已完成三阶段 ${all.filter((p) => p.stages.every((s) => s.total && s.locked === s.total)).length} 个`}
+              />
+              <Stat
+                icon={<MessageSquareText />}
+                label='待办积压'
+                value={number.format(backlogTotal)}
+              />
+              <Stat
+                icon={<Bot />}
+                label='数字咨询师 · 近 30 天'
+                value={`${number.format(turns30)} 轮`}
+                hint={`约 ${tokens(tokens30)} Token`}
+              />
             </div>
-          )}
-          <p className='text-xs text-muted-foreground'>
-            用量按数字咨询师对话所属项目统计（对话打开时的页面上下文），只计企业空间内三位数字咨询师；Token
-            数为模型返回的用量，仅供运营参考。
-          </p>
-        </>
-      )}
-    </div>
+
+            <div className='flex flex-wrap items-center gap-4'>
+              {(board.data?.enterprises.length ?? 0) > 1 ? (
+                <NativeSelect
+                  size='sm'
+                  aria-label='按企业筛选'
+                  value={enterpriseId}
+                  onChange={(e) => setEnterpriseId(e.target.value)}
+                >
+                  <NativeSelectOption value=''>全部企业</NativeSelectOption>
+                  {(board.data?.enterprises ?? []).map((e) => (
+                    <NativeSelectOption key={e.id} value={String(e.id)}>
+                      {e.shortName || e.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : null}
+              {camps.data?.length ? (
+                <NativeSelect
+                  size='sm'
+                  aria-label='按训练营批次筛选'
+                  value={campId}
+                  onChange={(e) => setCampId(e.target.value)}
+                >
+                  <NativeSelectOption value=''>全部批次</NativeSelectOption>
+                  {camps.data.map((c) => (
+                    <NativeSelectOption key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : null}
+              <label className='flex cursor-pointer items-center gap-2 text-sm'>
+                <Switch
+                  checked={onlyBacklog}
+                  onCheckedChange={setOnlyBacklog}
+                />
+                只看有待办的项目
+              </label>
+              {enterpriseId || campId || onlyBacklog ? (
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  onClick={() => {
+                    setEnterpriseId('');
+                    setCampId('');
+                    setOnlyBacklog(false);
+                  }}
+                >
+                  重置筛选
+                </Button>
+              ) : null}
+            </div>
+
+            {projects.length === 0 ? (
+              <EmptyState
+                className='bg-card'
+                text={
+                  all.length
+                    ? '没有符合筛选条件的项目。'
+                    : '还没有项目，在企业详情里创建项目后，这里会显示进度与用量。'
+                }
+                action={
+                  all.length ? (
+                    <Button
+                      variant='outline'
+                      onClick={() => {
+                        setEnterpriseId('');
+                        setCampId('');
+                        setOnlyBacklog(false);
+                      }}
+                    >
+                      重置筛选
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className='overflow-x-auto rounded-xl border bg-card'>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>企业 / 项目</TableHead>
+                      <TableHead>阶段进度（P0 定版）</TableHead>
+                      <TableHead>待办</TableHead>
+                      <TableHead className='text-right'>
+                        咨询师 · 30 天
+                      </TableHead>
+                      <TableHead className='hidden text-right lg:table-cell'>
+                        累计
+                      </TableHead>
+                      <TableHead className='hidden md:table-cell'>
+                        最近活动
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {projects.map((p) => {
+                      const e = enterprises.get(p.enterpriseId);
+                      const last =
+                        [p.lastActivityAt, p.usage?.lastAt]
+                          .filter(Boolean)
+                          .sort()
+                          .pop() ?? null;
+                      return (
+                        <TableRow key={p.id} className='align-top'>
+                          <TableCell>
+                            <Link
+                              to={`/ops/enterprises/${p.enterpriseId}`}
+                              className='text-xs text-muted-foreground hover:text-brand hover:underline'
+                            >
+                              {e
+                                ? e.shortName || e.name
+                                : `企业 #${p.enterpriseId}`}
+                            </Link>
+                            {e && e.status !== 'active' ? (
+                              <Badge
+                                variant='outline'
+                                className='ml-1 font-normal'
+                              >
+                                已停用
+                              </Badge>
+                            ) : null}
+                            <div className='font-medium'>
+                              <Link
+                                to={`/projects/${p.id}/overview`}
+                                className='hover:text-brand hover:underline'
+                              >
+                                {p.name}
+                              </Link>
+                              <span className='ml-1 text-xs font-normal text-muted-foreground'>
+                                {p.year}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <StageBars stages={p.stages} />
+                          </TableCell>
+                          <TableCell>
+                            <Backlog backlog={p.backlog} />
+                          </TableCell>
+                          <TableCell className='text-right tabular-nums'>
+                            {p.usage?.turns30 ? (
+                              <>
+                                <div>{number.format(p.usage.turns30)} 轮</div>
+                                <div className='text-xs text-muted-foreground'>
+                                  {tokens(p.usage.tokens30)} Token
+                                </div>
+                              </>
+                            ) : (
+                              <span className='text-xs text-muted-foreground'>
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className='hidden text-right tabular-nums lg:table-cell'>
+                            {p.usage ? (
+                              <>
+                                <div>{number.format(p.usage.turns)} 轮</div>
+                                <div className='text-xs text-muted-foreground'>
+                                  {tokens(p.usage.totalTokens)} Token ·{' '}
+                                  {p.usage.users} 人
+                                </div>
+                              </>
+                            ) : (
+                              <span className='text-xs text-muted-foreground'>
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className='hidden text-xs text-muted-foreground md:table-cell'>
+                            {formatTime(last)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+            <p className='text-xs text-muted-foreground'>
+              用量按数字咨询师对话所属项目统计（对话打开时的页面上下文），只计企业空间内三位数字咨询师；Token
+              数为模型返回的用量，仅供运营参考。
+            </p>
+          </>
+        )}
+      </div>
+    </PageContainer>
   );
 }

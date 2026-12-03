@@ -350,8 +350,15 @@ export const workflowRoutes: AppApiRouteContribution<Application> =
         const { workflow, q, page, pageSize } = c.req.valid('query');
         const conn = db.connection();
 
-        const [projects, artifacts, experts] = await Promise.all([
-          conn.query.selectFrom('dz_projects').select(['id', 'name']).execute(),
+        const [enterprises, projects, artifacts, experts] = await Promise.all([
+          conn.query
+            .selectFrom('dz_enterprises')
+            .select(['id', 'shortName', 'name'])
+            .execute(),
+          conn.query
+            .selectFrom('dz_projects')
+            .select(['id', 'enterpriseId', 'name'])
+            .execute(),
           !workflow || workflow === 'dingzeArtifacts'
             ? conn.query
                 .selectFrom('dz_artifacts')
@@ -385,8 +392,18 @@ export const workflowRoutes: AppApiRouteContribution<Application> =
                 .execute()
             : Promise.resolve([]),
         ]);
-        const projName = new Map(
-          projects.map((p) => [Number(p.id), String(p.name)]),
+        const entName = new Map(
+          enterprises.map((e) => [
+            Number(e.id),
+            asStr(e.shortName || e.name || ''),
+          ]),
+        );
+        const projLabel = new Map(
+          projects.map((p) => {
+            const ent = entName.get(Number(p.enterpriseId));
+            const name = asStr(p.name);
+            return [Number(p.id), ent ? `${ent} · ${name}` : name];
+          }),
         );
 
         let all = [
@@ -395,7 +412,7 @@ export const workflowRoutes: AppApiRouteContribution<Application> =
             workflowKey: 'dingzeArtifacts',
             workflowTitle: DEFINITION_META.dingzeArtifacts.title,
             recordId: String(a.id),
-            recordTitle: `${projName.get(Number(a.projectId)) ?? `项目 #${Number(a.projectId)}`} · ${String(a.code)}`,
+            recordTitle: `${projLabel.get(Number(a.projectId)) ?? `项目 #${Number(a.projectId)}`} · ${String(a.code)}`,
             status: String(a.status),
             version: Number(a.lifecycleVersion ?? 0),
             updatedAt: a.updatedAt
@@ -407,7 +424,7 @@ export const workflowRoutes: AppApiRouteContribution<Application> =
             workflowKey: 'dingzeExpertRequests',
             workflowTitle: DEFINITION_META.dingzeExpertRequests.title,
             recordId: String(e.id),
-            recordTitle: `${projName.get(Number(e.projectId)) ?? `项目 #${Number(e.projectId)}`} · ${String(e.title)}`,
+            recordTitle: `${projLabel.get(Number(e.projectId)) ?? `项目 #${Number(e.projectId)}`} · ${String(e.title)}`,
             status: String(e.status),
             version: Number(e.lifecycleVersion ?? 0),
             updatedAt: e.updatedAt

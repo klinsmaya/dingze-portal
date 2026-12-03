@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
+import { PageContainer } from '#components/page-container';
 import { EmptyState } from '#components/dingze/empty-state';
 import { ErrorAlert } from '#components/dingze/motion';
 import { Badge } from '#components/ui/badge';
@@ -77,125 +78,129 @@ export default function EnterprisesPage() {
   const navigate = useNavigate();
 
   return (
-    <div className='flex flex-col gap-6'>
-      <OpsPageHeader
-        title='企业与开通'
-        actions={
-          <Button onClick={() => setProvisioning(true)}>
-            <Plus /> 开通企业
-          </Button>
-        }
-      />
-
-      {enterprises.error ? (
-        <ErrorAlert
-          title='企业列表加载失败'
-          description={errorMessage(enterprises.error)}
-          retrying={enterprises.isFetching}
-          onRetry={() => void enterprises.refetch()}
-        />
-      ) : enterprises.isLoading ? (
-        <Skeleton className='h-48 rounded-xl' />
-      ) : !enterprises.data?.length ? (
-        <EmptyState
-          className='bg-card'
-          text='还没有开通企业。开通企业会建立独立空间，并开通企业管理员账号。'
-          action={
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <OpsPageHeader
+          title='企业与开通'
+          actions={
             <Button onClick={() => setProvisioning(true)}>
               <Plus /> 开通企业
             </Button>
           }
         />
-      ) : (
-        <div className='overflow-hidden rounded-xl border bg-card'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>企业</TableHead>
-                <TableHead className='hidden md:table-cell'>规模</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className='hidden sm:table-cell'>项目</TableHead>
-                <TableHead className='hidden lg:table-cell'>开通时间</TableHead>
-                <TableHead className='text-right'>操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {enterprises.data.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell>
-                    <div className='font-medium'>{e.name}</div>
-                    <div className='text-xs text-muted-foreground'>
-                      {e.shortName}
-                      {e.trial ? (
-                        <Badge variant='secondary' className='ml-2'>
-                          自助试用
-                        </Badge>
-                      ) : null}
-                      {e.adminCount === 0 ? (
-                        <Badge variant='destructive' className='ml-2'>
-                          没有企业管理员
-                        </Badge>
-                      ) : null}
-                      {e.pendingRegistrations ? (
-                        <Badge className='ml-2'>
-                          {e.pendingRegistrations} 条待审核
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className='hidden md:table-cell'>
-                    {SIZE_LABELS[e.size]}
-                  </TableCell>
-                  <TableCell>
-                    <EnterpriseStatusBadge status={e.status} />
-                  </TableCell>
-                  <TableCell className='hidden sm:table-cell'>
-                    <Badge variant='outline'>
-                      {e.projects?.length ?? 0} 个
-                    </Badge>
-                  </TableCell>
-                  <TableCell className='hidden text-muted-foreground tabular-nums lg:table-cell'>
-                    {formatTime(e.createdAt).slice(0, 10)}
-                  </TableCell>
-                  <TableCell className='text-right'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      nativeButton={false}
-                      render={<Link to={`/ops/enterprises/${e.id}`} />}
-                    >
-                      管理
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
 
-      <ProvisionDialog
-        open={provisioning}
-        onOpenChange={closeProvisioning}
-        onProvisioned={(enterpriseId, admin) => {
-          const path = `/ops/enterprises/${enterpriseId}`;
-          if (admin) {
-            setIssued(admin);
-            setNextPath(path);
-          } else {
-            void navigate(path);
-          }
-        }}
-      />
-      <AccountPasswordDialog
-        issued={issued}
-        onClose={() => {
-          setIssued(null);
-          if (nextPath) void navigate(nextPath);
-          setNextPath(null);
-        }}
-      />
-    </div>
+        {enterprises.error ? (
+          <ErrorAlert
+            title='企业列表加载失败'
+            description={errorMessage(enterprises.error)}
+            retrying={enterprises.isFetching}
+            onRetry={() => void enterprises.refetch()}
+          />
+        ) : enterprises.isLoading ? (
+          <Skeleton className='h-48 rounded-xl' />
+        ) : !enterprises.data?.length ? (
+          <EmptyState
+            className='bg-card'
+            text='还没有开通企业。开通企业会建立独立空间，并开通企业管理员账号。'
+            action={
+              <Button onClick={() => setProvisioning(true)}>
+                <Plus /> 开通企业
+              </Button>
+            }
+          />
+        ) : (
+          <div className='overflow-hidden rounded-xl border bg-card'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>企业</TableHead>
+                  <TableHead className='hidden md:table-cell'>规模</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead className='hidden sm:table-cell'>项目</TableHead>
+                  <TableHead className='hidden lg:table-cell'>
+                    开通时间
+                  </TableHead>
+                  <TableHead className='text-right'>操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {enterprises.data.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell>
+                      <div className='font-medium'>{e.name}</div>
+                      <div className='text-xs text-muted-foreground'>
+                        {e.shortName}
+                        {e.trial ? (
+                          <Badge variant='secondary' className='ml-2'>
+                            自助试用
+                          </Badge>
+                        ) : null}
+                        {e.adminCount === 0 ? (
+                          <Badge variant='destructive' className='ml-2'>
+                            没有企业管理员
+                          </Badge>
+                        ) : null}
+                        {e.pendingRegistrations ? (
+                          <Badge className='ml-2'>
+                            {e.pendingRegistrations} 条待审核
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className='hidden md:table-cell'>
+                      {SIZE_LABELS[e.size]}
+                    </TableCell>
+                    <TableCell>
+                      <EnterpriseStatusBadge status={e.status} />
+                    </TableCell>
+                    <TableCell className='hidden sm:table-cell'>
+                      <Badge variant='outline'>
+                        {e.projects?.length ?? 0} 个
+                      </Badge>
+                    </TableCell>
+                    <TableCell className='hidden text-muted-foreground tabular-nums lg:table-cell'>
+                      {formatTime(e.createdAt).slice(0, 10)}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        nativeButton={false}
+                        render={<Link to={`/ops/enterprises/${e.id}`} />}
+                      >
+                        管理
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        <ProvisionDialog
+          open={provisioning}
+          onOpenChange={closeProvisioning}
+          onProvisioned={(enterpriseId, admin) => {
+            const path = `/ops/enterprises/${enterpriseId}`;
+            if (admin) {
+              setIssued(admin);
+              setNextPath(path);
+            } else {
+              void navigate(path);
+            }
+          }}
+        />
+        <AccountPasswordDialog
+          issued={issued}
+          onClose={() => {
+            setIssued(null);
+            if (nextPath) void navigate(nextPath);
+            setNextPath(null);
+          }}
+        />
+      </div>
+    </PageContainer>
   );
 }
 

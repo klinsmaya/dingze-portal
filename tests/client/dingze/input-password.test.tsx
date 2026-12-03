@@ -18,11 +18,11 @@ describe('InputPassword', () => {
     const input = screen.getByLabelText('Password');
     expect(input).toHaveAttribute('type', 'password');
 
-    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    await user.click(screen.getByRole('button', { name: '显示密码' }));
     expect(input).toHaveAttribute('type', 'text');
     expect(input).toHaveValue('correct horse battery staple');
 
-    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    await user.click(screen.getByRole('button', { name: '隐藏密码' }));
     expect(input).toHaveAttribute('type', 'password');
     expect(input).toHaveValue('correct horse battery staple');
   });

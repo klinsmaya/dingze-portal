@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 
 import { ARTIFACTS, STAGES, bookNote } from '@dingze/shared';
 
+import { PageContainer } from '#components/page-container';
 import { BookMethod } from '#pages/projects/components/book-method';
 
 import { Badge } from '#components/ui/badge';
@@ -31,28 +32,30 @@ export default function MethodsPage() {
   const tab = params.get('tab') === 'gaps' ? 'gaps' : 'pack';
 
   return (
-    <div className='flex flex-col gap-6'>
-      <OpsPageHeader title='方法与规则包' />
-      <Tabs
-        value={tab}
-        onValueChange={(v) =>
-          setParams(v === 'gaps' ? { tab: 'gaps' } : {}, { replace: true })
-        }
-      >
-        <TabsList>
-          <TabsTrigger value='pack'>规则包</TabsTrigger>
-          <TabsTrigger value='gaps'>
-            引导缺口{open ? ` · ${open}` : ''}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value='pack' className='pt-4'>
-          <RulePack />
-        </TabsContent>
-        <TabsContent value='gaps' className='pt-4'>
-          <GuidanceGapsSection />
-        </TabsContent>
-      </Tabs>
-    </div>
+    <PageContainer>
+      <div className='flex flex-col gap-6'>
+        <OpsPageHeader title='方法与规则包' />
+        <Tabs
+          value={tab}
+          onValueChange={(v) =>
+            setParams(v === 'gaps' ? { tab: 'gaps' } : {}, { replace: true })
+          }
+        >
+          <TabsList>
+            <TabsTrigger value='pack'>规则包</TabsTrigger>
+            <TabsTrigger value='gaps'>
+              引导缺口{open ? ` · ${open}` : ''}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value='pack' className='pt-4'>
+            <RulePack />
+          </TabsContent>
+          <TabsContent value='gaps' className='pt-4'>
+            <GuidanceGapsSection />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </PageContainer>
   );
 }
 
